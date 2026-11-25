@@ -8,3 +8,5 @@ export const PRICING = {
     annual: 49.99, annualTrialDays: 7,
     entitlement: "premium",
 };
+
+export const REVENUECAT_IOS_KEY="test_oSmlXUxHBBCqwdoIKqrYaMJtlaC";
