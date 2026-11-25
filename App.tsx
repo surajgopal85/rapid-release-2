@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import Purchases from 'react-native-purchases';
 import { REVENUECAT_IOS_KEY } from './config/branding';
 import { useEffect } from 'react';
+import Paywall from './components/Paywall';
+import Onboarding from './components/Onboarding';
 
 
 export default function App() {
@@ -16,8 +18,7 @@ export default function App() {
 
   return (
     <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
+      <Onboarding />
     </View>
   );
 }
