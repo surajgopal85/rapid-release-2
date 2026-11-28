@@ -87,7 +87,8 @@ export default function Home() {
         Starting weight: {profile.startWeightLb} lb · Goal: {profile.goal}
       </Text>
 
-      <LevelCurve profile={profile} />
+      {/* Production release requires independent clinical and policy review. */}
+      {__DEV__ && <LevelCurve profile={profile} />}
 
       {confirmDose ? (
         <View style={{ gap: 8 }}>
