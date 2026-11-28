@@ -10,7 +10,7 @@ export async function getDb() {
         // Only initialization runs here; no other store can use the handle yet.
         await db.withTransactionAsync(async () => {
           const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-          if ((version?.user_version ?? 0) > 1) throw new Error('Unsupported database version');
+          if ((version?.user_version ?? 0) > 2) throw new Error('Unsupported database version');
           await db.execAsync(`
             CREATE TABLE IF NOT EXISTS profile (
               id INTEGER PRIMARY KEY CHECK (id = 1), medication TEXT, form TEXT, brand TEXT,
@@ -30,7 +30,17 @@ export async function getDb() {
               await db.execAsync('ALTER TABLE doses ADD COLUMN ' + name + ' TEXT');
             }
           }
-          await db.execAsync('PRAGMA user_version = 1');
+          await db.execAsync(`
+            CREATE TABLE IF NOT EXISTS checkins (
+              day TEXT PRIMARY KEY NOT NULL,
+              recordedAt TEXT NOT NULL,
+              appetite INTEGER,
+              energy INTEGER,
+              symptoms TEXT NOT NULL DEFAULT '[]',
+              notes TEXT NOT NULL DEFAULT ''
+            );
+          `);
+          await db.execAsync('PRAGMA user_version = 2');
         });
         return db;
       } catch (error) {

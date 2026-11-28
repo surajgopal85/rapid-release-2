@@ -7,6 +7,10 @@ import { isPositiveFinite } from '../lib/validation';
 import LevelCurve from './LevelCurve';
 import WeightEntrySheet from './WeightEntry';
 import DataManager from './DataManager';
+import CheckInSheet from './CheckInSheet';
+import ProgressCard from './ProgressCard';
+import { loadCheckIns, localDay, type CheckIn } from '../store/checkins';
+import { weeklyReview } from '../lib/progress';
 
 export default function Home({onReset}: {onReset: () => void}) {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -14,6 +18,9 @@ export default function Home({onReset}: {onReset: () => void}) {
   const [weights, setWeights] = useState<WeightRow[]>([]);
   const [showWeightEntry, setShowWeightEntry] = useState(false);
   const [showData, setShowData] = useState(false);
+  const [checkins,setCheckins] = useState<CheckIn[]>([]);
+  const [checkin,setCheckin] = useState<{entry?:CheckIn}|null>(null);
+  const [showReview,setShowReview] = useState(false);
 
   const doseLock = useRef(false);
   const [confirmDose, setConfirmDose] = useState(false);
@@ -25,6 +32,8 @@ export default function Home({onReset}: {onReset: () => void}) {
     const nextProfile = await loadProfile();
     const nextDoses = await loadDoses();
     const nextWeights = await loadWeights();
+    const nextCheckins = await loadCheckIns();
+    setCheckins(nextCheckins);
     setProfile(nextProfile);
     setDoses(nextDoses);
     setWeights(nextWeights);
@@ -73,6 +82,8 @@ export default function Home({onReset}: {onReset: () => void}) {
     }
   };
 
+  const today = checkins.find(c=>c.day===localDay());
+  const review = weeklyReview(weights,doses,checkins);
   const last = doses[0];
   const lastText = last
     ? `Last dose: ${last.doseMg} mg · ${last.brand ?? 'Medication unknown'} · ${new Date(last.takenAt).toLocaleString()}`
@@ -80,14 +91,14 @@ export default function Home({onReset}: {onReset: () => void}) {
 
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>Your plan</Text>
-      <Text style={styles.body}>
-        {profile.brand} ({profile.medication}) · {profile.doseMg} mg ·{' '}
-        {profile.form === 'Daily pill' ? 'every day' : `every ${profile.scheduleDay}`}
-      </Text>
-      <Text style={styles.body}>
-        Starting weight: {profile.startWeightLb} lb · Goal: {profile.goal}
-      </Text>
+      <Text style={styles.eyebrow}>YOUR JOURNEY</Text>
+      <Text style={styles.title}>Today</Text>
+      <View style={styles.hero}>
+        <Text style={styles.heroLabel}>RECORDED MEDICATION PLAN</Text>
+        <Text style={styles.heroTitle}>{profile.brand}</Text>
+        <Text style={styles.heroLabel}>{profile.doseMg} mg · {profile.form === 'Daily pill' ? 'Daily' : profile.scheduleDay}</Text>
+        <Text style={styles.heroLabel}>Last log: {last ? new Date(last.takenAt).toLocaleDateString() : 'None yet'}</Text>
+      </View>
 
       {/* Production release requires independent clinical and policy review. */}
       {__DEV__ && <LevelCurve profile={profile} />}
@@ -117,15 +128,7 @@ export default function Home({onReset}: {onReset: () => void}) {
         </Text>
       ))}
 
-      <Text style={styles.title}>Weight</Text>
-      {weights[0] ? (
-        <Text style={styles.body}>
-          Now: {weights[0].weightLb} lb ·{' '}
-          {(weights[0].weightLb - profile.startWeightLb).toFixed(1)} lb from start ({profile.startWeightLb} lb)
-        </Text>
-      ) : (
-        <Text style={styles.body}>No weigh-ins yet — log your first below.</Text>
-      )}
+      <ProgressCard weights={weights} startWeight={profile.startWeightLb} />
       <Pressable style={styles.button} onPress={() => setShowWeightEntry(true)}>
         <Text style={styles.buttonText}>Log weight</Text>
       </Pressable>
@@ -135,6 +138,27 @@ export default function Home({onReset}: {onReset: () => void}) {
         </Text>
       ))}
 
+      <View style={styles.card}>
+        <Text style={styles.eyebrow}>DAILY CHECK-IN</Text>
+        <Text style={styles.sectionTitle}>{today?'Check-in recorded':'How are you feeling?'}</Text>
+        <Text style={styles.body}>Appetite, energy, symptoms and personal notes.</Text>
+        <Pressable style={styles.button} disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setCheckin({entry:today})}><Text style={styles.buttonText}>{today?'Edit today’s check-in':'Start check-in'}</Text></Pressable>
+        {checkins.filter(c=>c.day!==localDay()).slice(0,7).map(c=><Pressable key={c.day} onPress={()=>setCheckin({entry:c})} disabled={savingDose||confirmDose||showWeightEntry}><Text style={styles.row}>{c.day} · Review or edit</Text></Pressable>)}
+      </View>
+      <View style={styles.card}>
+        <Text style={styles.eyebrow}>WEEKLY REVIEW</Text>
+        <Text style={styles.sectionTitle}>Your week in perspective</Text>
+        <Text style={styles.body}>A descriptive summary of your recorded history.</Text>
+        <Pressable onPress={()=>setShowReview(v=>!v)}><Text style={styles.link}>{showReview?'Hide summary':'View summary'}</Text></Pressable>
+        {showReview&&<>
+          <Text style={styles.row}>{review.from} — {review.to}</Text>
+          <Text style={styles.sectionTitle}>{review.doseCount} dose records · {review.checkinCount} check-in days</Text>
+          <Text style={styles.body}>{review.weightChange===null?'Not enough recorded weights to calculate a change.':review.weightChange.toFixed(1)+' lb change between '+review.weightCount+' recorded weigh-ins'}</Text>
+          {review.symptoms.map(([name,count])=><Text key={name} style={styles.row}>{name}: recorded on {count} day{count===1?'':'s'}</Text>)}
+          <Text style={styles.row}>Missing entries do not mean absence of symptoms. No clinical interpretation is provided.</Text>
+        </>}
+      </View>
+      {checkin&&<CheckInSheet entry={checkin.entry} onClose={()=>setCheckin(null)} onRefresh={refresh}/>}
       <Pressable style={styles.button} disabled={savingDose || confirmDose || showWeightEntry} onPress={() => setShowData(true)}>
         <Text style={styles.buttonText}>History &amp; settings</Text>
       </Pressable>
@@ -157,11 +181,18 @@ export default function Home({onReset}: {onReset: () => void}) {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 24, gap: 14, flexGrow: 1, justifyContent: 'center' },
+  container: { padding: 22, paddingTop: 64, paddingBottom: 48, gap: 16, flexGrow: 1, backgroundColor:'#F5F6F0' },
+  eyebrow:{color:'#46645A',fontSize:11,letterSpacing:1.5,fontWeight:'700'},
+  hero:{padding:24,borderRadius:26,backgroundColor:'#173D32',gap:9},
+  heroTitle:{color:'#FFFFFF',fontSize:30,fontWeight:'700'},
+  heroLabel:{color:'#D0E6D9',fontSize:13},
+  card:{backgroundColor:'white',borderRadius:24,padding:20,gap:12,borderWidth:1,borderColor:'#E2E8DF'},
+  sectionTitle:{color:'#173D32',fontSize:20,fontWeight:'700'},
+  link:{color:'#176B55',fontWeight:'700',paddingVertical:8},
   error: { color: '#B42318', textAlign: 'center' },
-  title: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
+  title: { fontSize: 36, fontWeight: '700', color:'#173D32' },
   body: { color: '#444', fontSize: 15, textAlign: 'center' },
   row: { color: '#666', fontSize: 13, textAlign: 'center' },
-  button: { backgroundColor: '#0E7C66', borderRadius: 8, padding: 16 },
+  button: { backgroundColor: '#176B55', borderRadius: 16, padding: 16 },
   buttonText: { color: '#fff', textAlign: 'center', fontWeight: '700', fontSize: 16 },
 });

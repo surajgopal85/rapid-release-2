@@ -5,6 +5,7 @@ import { getDb } from './db';
 import { loadDoses } from './doses';
 import { loadWeights } from './weights';
 import { loadProfile } from './profile';
+import { loadCheckIns } from './checkins';
 import { csvRows } from '../lib/records';
 
 const exportFile = () => new File(Paths.cache, 'glp1-history.csv');
@@ -19,12 +20,15 @@ export async function exportHistory() {
   const profile = await loadProfile();
   const doses = await loadDoses();
   const weights = await loadWeights();
+  const checkins = await loadCheckIns();
   const rows: (string | number | null)[][] = [
-    ['record_type','id','timestamp_utc','medication','form','brand','dose_mg','weight_lb','schedule_day','goal'],
+    ['record_type','id','timestamp_utc','medication','form','brand','dose_mg','weight_lb','schedule_day','goal','local_day','appetite_1_to_5','energy_1_to_5','symptoms','notes'],
   ];
   if (profile) rows.push(['current_profile',1,'',profile.medication,profile.form,profile.brand,profile.doseMg,profile.startWeightLb,profile.scheduleDay,profile.goal]);
   for (const d of doses) rows.push(['dose',d.id,d.takenAt,d.medication,d.form,d.brand,d.doseMg,null,null,null]);
   for (const w of weights) rows.push(['weight',w.id,w.loggedAt,null,null,null,null,w.weightLb,null,null]);
+  for (const row of rows.slice(1)) while (row.length < 15) row.push(null);
+  for (const c of checkins) rows.push(['checkin',null,c.recordedAt,null,null,null,null,null,null,null,c.day,c.appetite,c.energy,c.symptoms.join('; '),c.notes]);
   const file = exportFile();
   try {
     file.create();
@@ -41,6 +45,6 @@ export async function deleteLocalData() {
   const db = await getDb();
   // UI serializes mutations. All stores use this one handle.
   await db.withTransactionAsync(async () => {
-    await db.execAsync('DELETE FROM doses; DELETE FROM weights; DELETE FROM profile; DELETE FROM sqlite_sequence WHERE name IN (\'doses\',\'weights\');');
+    await db.execAsync('DELETE FROM doses; DELETE FROM weights; DELETE FROM checkins; DELETE FROM profile; DELETE FROM sqlite_sequence WHERE name IN (\'doses\',\'weights\');');
   });
 }
