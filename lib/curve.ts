@@ -1,61 +1,51 @@
 import type { Profile } from '../store/profile';
 
-export const HALF_LIFE_DAYS: Record<string, number> = {
-  Semaglutide: 7,
-  Tirzepatide: 5,
-  Other: 7,
-};
+// Literature-based educational reference only. Do not use to estimate an individual
+// patient concentration, medication effectiveness, or decide when/how much to take.
+export type ReferenceModel = 'semaglutide' | 'tirzepatide';
 
-const KA = 1.0; // absorption rate per day — puts the peak around Day 2
-
-type DoseLike = { doseMg: number; takenAt: string };
-
-function contribution(doseMg: number, dtDays: number, ke: number): number {
-  if (dtDays < 0) return 0;
-  // One-compartment model: first-order absorption in, first-order elimination out.
-  return doseMg * (KA / (KA - ke)) * (Math.exp(-ke * dtDays) - Math.exp(-KA * dtDays));
+export function supportedModel(profile: Pick<Profile, 'form' | 'medication' | 'brand'>): ReferenceModel | null {
+  if (profile.form !== 'Weekly shot') return null;
+  if (profile.medication === 'Semaglutide' && ['Ozempic','Wegovy'].includes(profile.brand)) return 'semaglutide';
+  if (profile.medication === 'Tirzepatide' && ['Mounjaro','Zepbound'].includes(profile.brand)) return 'tirzepatide';
+  return null;
 }
 
-export function levelAt(doses: DoseLike[], halfLifeDays: number, when: Date): number {
-  const ke = Math.LN2 / halfLifeDays;
-  let sum = 0;
-  for (const d of doses) {
-    const dt = (when.getTime() - new Date(d.takenAt).getTime()) / 86400000;
-    sum += contribution(d.doseMg, dt, ke);
-  }
-  return sum;
+function semaglutide(t: number): number {
+  // Reference subject, Overgaard et al. 2018, doi:10.1007/s13300-018-0458-5.
+  const ka = 0.0286; // h^-1
+  const ke = 0.0478 / 12.2; // (CL/F)/(V/F), h^-1
+  return ka / (ka - ke) * (Math.exp(-ke * t) - Math.exp(-ka * t));
 }
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-export function scheduledDoses(profile: Profile, from: Date, to: Date): DoseLike[] {
-  const out: DoseLike[] = [];
-  const cur = new Date(from);
-  cur.setHours(9, 0, 0, 0);
-  while (cur <= to) {
-    if (profile.form === 'Daily pill' || DAY_NAMES[cur.getDay()] === profile.scheduleDay) {
-      out.push({ doseMg: profile.doseMg, takenAt: cur.toISOString() });
-    }
-    cur.setDate(cur.getDate() + 1);
-  }
-  return out;
+function tirzepatide(t: number): number {
+  // Table 3 reference parameters, Schneck et al. 2024, doi:10.1002/psp4.13099.
+  // Fixed reference rates; no individual weight or body-composition covariates.
+  const ka = 0.0373;
+  const k10 = 0.0329 / 2.47;
+  const k12 = 0.126 / 2.47;
+  const k21 = 0.126 / 3.98;
+  const s = k10 + k12 + k21;
+  const root = Math.sqrt(s * s - 4 * k10 * k21);
+  const alpha = (s + root) / 2;
+  const beta = (s - root) / 2;
+  const a = (alpha - k21) / (alpha - beta);
+  const b = 1 - a;
+  return ka * (
+    a * (Math.exp(-alpha * t) - Math.exp(-ka * t)) / (ka - alpha) +
+    b * (Math.exp(-beta * t) - Math.exp(-ka * t)) / (ka - beta)
+  );
 }
 
-export function levelSeries(doses: DoseLike[], profile: Profile) {
-  const daysBack = 14;
-  const daysAhead = 7;
-  const now = new Date();
-  const start = new Date(now.getTime() - daysBack * 86400000);
-  const end = new Date(now.getTime() + daysAhead * 86400000);
-  const half = HALF_LIFE_DAYS[profile.medication] ?? 7;
-  const all = [...doses, ...scheduledDoses(profile, now, end)];
-  const points: { t: number; level: number }[] = [];
-  for (let ms = start.getTime(); ms <= end.getTime(); ms += 6 * 3600000) {
-    points.push({
-      t: (ms - start.getTime()) / 86400000,
-      level: levelAt(all, half, new Date(ms)),
-    });
-  }
-  const max = Math.max(...points.map((p) => p.level), 0.001);
-  return { points, nowT: daysBack, max };
+export function referenceSeries(model: ReferenceModel) {
+  const response = model === 'semaglutide' ? semaglutide : tirzepatide;
+  // Illustrative repeated weekly administration of a fixed arbitrary input.
+  // Twelve terms approximate a periodic steady-state reference, NOT a user's doses.
+  const raw = Array.from({ length: 169 }, (_, hour) => {
+    let level = 0;
+    for (let week = 0; week < 12; week++) level += response(hour + week * 168);
+    return { hour, level };
+  });
+  const max = Math.max(...raw.map(point => point.level));
+  return raw.map(point => ({ hour: point.hour, relative: point.level / max }));
 }

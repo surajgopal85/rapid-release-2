@@ -87,7 +87,7 @@ export default function Home() {
         Starting weight: {profile.startWeightLb} lb · Goal: {profile.goal}
       </Text>
 
-      <LevelCurve profile={profile} doses={doses} />
+      <LevelCurve profile={profile} />
 
       {confirmDose ? (
         <View style={{ gap: 8 }}>

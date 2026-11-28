@@ -45,9 +45,6 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
   // Step 6 finished -> summary screen
   if (step >= 6) {
     const scheduleDay = form === 'Daily pill' ? 'Daily' : day;
-    const peak = form === 'Daily pill'
-      ? 'a steady daily level'
-      : 'level peaks ~Day 2 after each dose';
     const finish = async () => {
       if (savingRef.current) return;
       const doseMg = parsePositiveDecimal(dose);
@@ -75,10 +72,10 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
         <Text style={styles.title}>Your plan</Text>
         <Text style={styles.body}>
           {brand} ({medication}), {dose} mg — {form === 'Daily pill' ? 'every day' : `every ${scheduleDay}`}.
-          Starting weight {weight} lb. Expect {peak}.
+          Starting weight {weight} lb.
         </Text>
         <Text style={styles.fine}>
-          Estimate based on published half-life. For visualization only — not a measurement and not medical advice.
+          Record your prescribed plan. This app does not recommend medication doses or changes.
         </Text>
         {!!error && <Text style={styles.error}>{error}</Text>}
         <Pressable style={styles.button} onPress={finish} disabled={saving}>
