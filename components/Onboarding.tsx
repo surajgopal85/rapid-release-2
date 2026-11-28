@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
-import Paywall from './Paywall';
 import { saveProfile } from '../store/profile';
 import { parsePositiveDecimal } from '../lib/validation';
 
@@ -8,7 +7,6 @@ import { MEDICATIONS as MEDS, FORMS, BRANDS, DAYS, GOALS } from '../lib/records'
 
 export default function Onboarding({ onComplete }: { onComplete?: () => void }) {
   const [step, setStep] = useState(0);
-  const [done, setDone] = useState(false);
   const [medication, setMedication] = useState('');
   const [form, setForm] = useState('');
   const [brand, setBrand] = useState('');
@@ -21,7 +19,6 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  if (done) return <Paywall onContinue={onComplete} />;
 
   const chips = (options: string[], pick: (v: string) => void) =>
     options.map((o) => (
@@ -55,7 +52,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
       setError('');
       try {
         await saveProfile({ medication, form, brand, doseMg, scheduleDay, startWeightLb, goal });
-        setDone(true);
+        onComplete?.();
       } catch {
         setError('Could not save your plan. Please try again.');
       } finally {
@@ -75,7 +72,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
         </Text>
         {!!error && <Text style={styles.error}>{error}</Text>}
         <Pressable style={styles.button} onPress={finish} disabled={saving}>
-          <Text style={styles.buttonText}>{saving ? 'Saving…' : 'See plans'}</Text>
+          <Text style={styles.buttonText}>{saving ? 'Saving…' : 'Open my journal'}</Text>
         </Pressable>
       </View>
     );
