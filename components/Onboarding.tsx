@@ -7,7 +7,7 @@ const MEDS = ['Semaglutide', 'Tirzepatide', 'Other'];
 const FORMS = ['Weekly shot', 'Daily pill', 'Compounded vial'];
 const BRANDS = ['Ozempic', 'Wegovy', 'Mounjaro', 'Zepbound', 'Compounded', 'Telehealth'];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const GOALS = ['Stay consistent', 'Lose weight', 'Maintain'];
+const GOALS = ['Lose weight', 'Maintain weight', 'Just track my doses'];
 
 export default function Onboarding() {
   const [step, setStep] = useState(0);
