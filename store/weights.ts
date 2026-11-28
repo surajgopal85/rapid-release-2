@@ -1,35 +1,27 @@
-import * as SQLite from 'expo-sqlite';
+import { getDb } from './db';
+import { isPositiveFinite } from '../lib/validation';
+import { assertRecordedTime } from '../lib/records';
+export type WeightEntry = { id: number; weightLb: number; loggedAt: string };
 
-export type WeightEntry = {
-  id: number;
-  weightLb: number;
-  loggedAt: string; // ISO timestamp
-};
-
-let db: SQLite.SQLiteDatabase | null = null;
-
-async function getDb() {
-  if (db) return db;
-  db = await SQLite.openDatabaseAsync('glp1.db');
-  await db.execAsync(`
-    CREATE TABLE IF NOT EXISTS weights (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      weightLb REAL NOT NULL,
-      loggedAt TEXT NOT NULL
-    );
-  `);
-  return db;
+function validate(weightLb: number, loggedAt: string) {
+  if (!isPositiveFinite(weightLb)) throw new Error('Invalid weight record');
+  assertRecordedTime(loggedAt);
 }
-
-export async function logWeight(weightLb: number) {
-  const d = await getDb();
-  await d.runAsync('INSERT INTO weights (weightLb, loggedAt) VALUES (?, ?)', [
-    weightLb,
-    new Date().toISOString(),
-  ]);
+export async function logWeight(weightLb: number, loggedAt = new Date().toISOString()) {
+  validate(weightLb,loggedAt);
+  const db = await getDb();
+  const result = await db.runAsync('INSERT INTO weights (weightLb,loggedAt) VALUES (?,?)',[weightLb,loggedAt]);
+  return result.lastInsertRowId;
 }
-
+export async function updateWeight(id: number, weightLb: number, loggedAt: string) {
+  validate(weightLb,loggedAt);
+  const result = await (await getDb()).runAsync('UPDATE weights SET weightLb=?,loggedAt=? WHERE id=?',[weightLb,loggedAt,id]);
+  if (result.changes !== 1) throw new Error('Weight not found');
+}
+export async function deleteWeight(id: number) {
+  const result = await (await getDb()).runAsync('DELETE FROM weights WHERE id=?',[id]);
+  if (result.changes !== 1) throw new Error('Weight not found');
+}
 export async function loadWeights(): Promise<WeightEntry[]> {
-  const d = await getDb();
-  return d.getAllAsync<WeightEntry>('SELECT * FROM weights ORDER BY loggedAt DESC');
+  return (await getDb()).getAllAsync<WeightEntry>('SELECT * FROM weights ORDER BY loggedAt DESC,id DESC');
 }

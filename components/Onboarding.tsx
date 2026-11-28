@@ -1,17 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
-import Paywall from './Paywall';
 import { saveProfile } from '../store/profile';
+import { parsePositiveDecimal } from '../lib/validation';
 
-const MEDS = ['Semaglutide', 'Tirzepatide', 'Other'];
-const FORMS = ['Weekly shot', 'Daily pill', 'Compounded vial'];
-const BRANDS = ['Ozempic', 'Wegovy', 'Mounjaro', 'Zepbound', 'Compounded', 'Telehealth'];
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const GOALS = ['Lose weight', 'Maintain weight', 'Just track my doses'];
+import { MEDICATIONS as MEDS, FORMS, BRANDS, DAYS, GOALS } from '../lib/records';
 
 export default function Onboarding({ onComplete }: { onComplete?: () => void }) {
   const [step, setStep] = useState(0);
-  const [done, setDone] = useState(false);
   const [medication, setMedication] = useState('');
   const [form, setForm] = useState('');
   const [brand, setBrand] = useState('');
@@ -20,11 +15,22 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
   const [weight, setWeight] = useState('');
   const [goal, setGoal] = useState('');
 
-  if (done) return <Paywall onContinue={onComplete} />;
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
 
   const chips = (options: string[], pick: (v: string) => void) =>
     options.map((o) => (
-      <Pressable key={o} style={styles.option} onPress={() => { pick(o); setStep(step + 1); }}>
+      <Pressable key={o} style={styles.option} onPress={() => {
+        if (step === 3 && parsePositiveDecimal(dose) === null) {
+          setError('Enter a valid positive dose in mg.');
+          return;
+        }
+        setError('');
+        pick(o);
+        setStep(step + 1);
+      }}>
         <Text style={styles.optionText}>{o}</Text>
       </Pressable>
     ));
@@ -32,31 +38,41 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
   // Step 6 finished -> summary screen
   if (step >= 6) {
     const scheduleDay = form === 'Daily pill' ? 'Daily' : day;
-    const peak = form === 'Daily pill'
-      ? 'a steady daily level'
-      : 'level peaks ~Day 2 after each dose';
     const finish = async () => {
-      await saveProfile({
-        medication, form, brand,
-        doseMg: parseFloat(dose) || 0,
-        scheduleDay,
-        startWeightLb: parseFloat(weight) || 0,
-        goal,
-      });
-      setDone(true);
+      if (savingRef.current) return;
+      const doseMg = parsePositiveDecimal(dose);
+      const startWeightLb = parsePositiveDecimal(weight);
+      if (doseMg === null || startWeightLb === null) {
+        setError('Please check your dose and starting weight.');
+        setStep(doseMg === null ? 3 : 4);
+        return;
+      }
+      savingRef.current = true;
+      setSaving(true);
+      setError('');
+      try {
+        await saveProfile({ medication, form, brand, doseMg, scheduleDay, startWeightLb, goal });
+        onComplete?.();
+      } catch {
+        setError('Could not save your plan. Please try again.');
+      } finally {
+        savingRef.current = false;
+        setSaving(false);
+      }
     };
     return (
       <View style={styles.container}>
         <Text style={styles.title}>Your plan</Text>
         <Text style={styles.body}>
           {brand} ({medication}), {dose} mg — {form === 'Daily pill' ? 'every day' : `every ${scheduleDay}`}.
-          Starting weight {weight} lb. Expect {peak}.
+          Starting weight {weight} lb.
         </Text>
         <Text style={styles.fine}>
-          Estimate based on published half-life. For visualization only — not a measurement and not medical advice.
+          Record your prescribed plan. This app does not recommend medication doses or changes.
         </Text>
-        <Pressable style={styles.button} onPress={finish}>
-          <Text style={styles.buttonText}>See plans</Text>
+        {!!error && <Text style={styles.error}>{error}</Text>}
+        <Pressable style={styles.button} onPress={finish} disabled={saving}>
+          <Text style={styles.buttonText}>{saving ? 'Saving…' : 'Open my journal'}</Text>
         </Pressable>
       </View>
     );
@@ -92,7 +108,14 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
         />
         {form !== 'Daily pill' && chips(DAYS, setDay)}
         {form === 'Daily pill' && (
-          <Pressable style={styles.button} onPress={() => setStep(4)}>
+          <Pressable style={styles.button} onPress={() => {
+            if (parsePositiveDecimal(dose) === null) {
+              setError('Enter a valid positive dose in mg.');
+              return;
+            }
+            setError('');
+            setStep(4);
+          }}>
             <Text style={styles.buttonText}>Continue</Text>
           </Pressable>
         )}
@@ -107,7 +130,14 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
           value={weight}
           onChangeText={setWeight}
         />
-        <Pressable style={styles.button} onPress={() => weight && setStep(5)}>
+        <Pressable style={styles.button} onPress={() => {
+          if (parsePositiveDecimal(weight) === null) {
+            setError('Enter a valid positive weight in lb.');
+            return;
+          }
+          setError('');
+          setStep(5);
+        }}>
           <Text style={styles.buttonText}>Continue</Text>
         </Pressable>
       </>}
@@ -116,12 +146,14 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
         <Text style={styles.title}>What's your goal?</Text>
         {chips(GOALS, setGoal)}
       </>}
+      {!!error && <Text style={styles.error}>{error}</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 24, justifyContent: 'center', gap: 14 },
+  error: { color: '#B42318', textAlign: 'center' },
   progress: { color: '#888', textAlign: 'center' },
   title: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
   body: { color: '#444', fontSize: 15, lineHeight: 21, textAlign: 'center' },

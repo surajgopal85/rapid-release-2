@@ -1,54 +1,45 @@
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Polyline, Line, Circle } from 'react-native-svg';
-import { levelSeries } from '../lib/curve';
+import Svg, { Polyline, Line } from 'react-native-svg';
+import { referenceSeries, supportedModel } from '../lib/curve';
 import type { Profile } from '../store/profile';
-import type { Dose } from '../store/doses';
 
-const W = 340;
-const H = 160;
-const PAD = 8;
+const W = 320;
+const H = 132;
+const PAD = 12;
 
-export default function LevelCurve({ profile, doses }: { profile: Profile; doses: Dose[] }) {
-  const { points, nowT, max } = levelSeries(doses, profile);
-  const totalT = points[points.length - 1].t;
+export default function LevelCurve({ profile }: { profile: Profile }) {
+  const model = supportedModel(profile);
+  if (!model) return (
+    <View style={styles.wrap}>
+      <Text style={styles.title}>Medication reference curve</Text>
+      <Text style={styles.fine}>An educational curve is not available for this medication or formulation. Your dose log still works.</Text>
+    </View>
+  );
 
-  const x = (t: number) => PAD + (t / totalT) * (W - 2 * PAD);
-  const y = (v: number) => H - PAD - (v / max) * (H - 2 * PAD);
-
-  const past = points.filter((p) => p.t <= nowT);
-  const future = points.filter((p) => p.t >= nowT);
-  const toStr = (pts: typeof points) => pts.map((p) => `${x(p.t)},${y(p.level)}`).join(' ');
-
-  const nowPoint = past[past.length - 1];
-  const pct = Math.round((nowPoint.level / max) * 100);
+  const points = referenceSeries(model);
+  const x = (hour: number) => PAD + hour / 168 * (W - 2 * PAD);
+  const y = (relative: number) => H - PAD - relative * (H - 2 * PAD);
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title}>Your level · ~{pct}% of peak</Text>
-      <Svg width={W} height={H}>
-        <Polyline points={toStr(past)} fill="none" stroke="#0E7C66" strokeWidth={2.5} />
-        <Polyline
-          points={toStr(future)}
-          fill="none"
-          stroke="#0E7C66"
-          strokeWidth={2}
-          strokeDasharray="5,5"
-          opacity={0.6}
-        />
-        <Line x1={x(nowT)} y1={PAD} x2={x(nowT)} y2={H - PAD} stroke="#ccc" strokeWidth={1} />
-        <Circle cx={x(nowPoint.t)} cy={y(nowPoint.level)} r={4} fill="#0E7C66" />
+      <Text style={styles.title}>{profile.medication} · reference curve</Text>
+      <Text style={styles.fine}>Illustrative weekly pattern at steady state, not your personal medication level.</Text>
+      <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
+        <Line x1={PAD} x2={W - PAD} y1={H - PAD} y2={H - PAD} stroke="#C7D2CE" />
+        <Polyline points={points.map(p => `${x(p.hour)},${y(p.relative)}`).join(' ')}
+          fill="none" stroke="#0E7C66" strokeWidth={2.5} />
       </Svg>
-      <Text style={styles.axis}>← 14 days ago · today · projected 7 days →</Text>
-      <Text style={styles.fine}>
-        Estimate based on published half-life ({profile.medication}). For visualization only — not a measurement and not medical advice.
-      </Text>
+      <Text style={styles.axis}>Illustrative day 0 — day 7 · relative scale, no units</Text>
+      <Text style={styles.fine}>This example is not based on your dose history, weight, schedule or lab results. Individual levels and effects vary. Do not use it to time, skip or change medication. Ask your prescriber before making medical decisions.</Text>
+      <Text style={styles.source}>Model: {model === 'semaglutide' ? 'Overgaard et al. (2018), doi:10.1007/s13300-018-0458-5' : 'Schneck et al. (2024), doi:10.1002/psp4.13099'}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: 6 },
-  title: { fontSize: 17, fontWeight: '700' },
-  axis: { color: '#888', fontSize: 12 },
-  fine: { color: '#888', fontSize: 11, lineHeight: 15, textAlign: 'center' },
+  wrap: { alignItems: 'center', gap: 8, paddingVertical: 8 },
+  title: { fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  axis: { color: '#52605B', fontSize: 12, textAlign: 'center' },
+  fine: { color: '#52605B', fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  source: { color: '#52605B', fontSize: 12, textAlign: 'center' },
 });

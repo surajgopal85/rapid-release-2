@@ -1,78 +1,152 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { loadProfile, type Profile } from '../store/profile';
 import { loadDoses, logDose, type Dose } from '../store/doses';
 import { loadWeights, logWeight, type WeightEntry as WeightRow } from '../store/weights';
+import { isPositiveFinite } from '../lib/validation';
 import LevelCurve from './LevelCurve';
 import WeightEntrySheet from './WeightEntry';
+import DataManager from './DataManager';
+import ReminderCard from './ReminderCard';
+import { INJECTION_SITES, supportsSite } from '../lib/injectionSites';
+import { Linking } from 'react-native';
+import { PRIVACY_URL, SUPPORT_URL, TERMS_URL, isHttps } from '../config/branding';
+import CheckInSheet from './CheckInSheet';
+import ProgressCard from './ProgressCard';
+import { loadCheckIns, localDay, type CheckIn } from '../store/checkins';
+import { weeklyReview } from '../lib/progress';
+import OrganizationSheet from './OrganizationSheet';
+import { loadInventory,loadHiddenSections } from '../store/organization';
+import type { InventoryItem,Section } from '../lib/organization';
 
-export default function Home() {
+export default function Home({onReset}: {onReset: () => void}) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [doses, setDoses] = useState<Dose[]>([]);
   const [weights, setWeights] = useState<WeightRow[]>([]);
   const [showWeightEntry, setShowWeightEntry] = useState(false);
+  const [showData, setShowData] = useState(false);
+  const [checkins,setCheckins] = useState<CheckIn[]>([]);
+  const [checkin,setCheckin] = useState<{entry?:CheckIn}|null>(null);
+  const [showReview,setShowReview] = useState(false);
+  const [inventory,setInventory]=useState<InventoryItem[]>([]);
+  const [hidden,setHidden]=useState<Section[]>([]);
+  const [organization,setOrganization]=useState<'inventory'|'preferences'|'report'|null>(null);
+
+  const doseLock = useRef(false);
+  const [confirmDose, setConfirmDose] = useState(false);
+  const [site,setSite] = useState<string|null>(null);
+  const [allCheckins,setAllCheckins] = useState(false);
+  const [savingDose, setSavingDose] = useState(false);
+  const [error, setError] = useState('');
+  const [loadingFailed, setLoadingFailed] = useState(false);
 
   const refresh = useCallback(async () => {
-    setProfile(await loadProfile());
-    setDoses(await loadDoses());
-    setWeights(await loadWeights());
+    const nextProfile = await loadProfile();
+    const nextDoses = await loadDoses();
+    const nextWeights = await loadWeights();
+    const nextCheckins = await loadCheckIns();
+    const nextInventory=await loadInventory();
+    const nextHidden=await loadHiddenSections();
+    setInventory(nextInventory);setHidden(nextHidden);
+    setCheckins(nextCheckins);
+    setProfile(nextProfile);
+    setDoses(nextDoses);
+    setWeights(nextWeights);
+    setLoadingFailed(false);
   }, []);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    refresh().catch(() => setLoadingFailed(true));
+  }, [refresh]);
 
   if (!profile) {
     return (
       <View style={styles.container}>
-        <Text style={styles.body}>Loading your plan…</Text>
+        <Text style={styles.body}>{loadingFailed ? 'Could not load your plan.' : 'Loading your plan…'}</Text>
+        {loadingFailed && <Pressable style={styles.button} onPress={() => {
+          refresh().catch(() => setLoadingFailed(true));
+        }}><Text style={styles.buttonText}>Retry</Text></Pressable>}
       </View>
     );
   }
 
   const take = async () => {
-    await logDose(profile.doseMg);
-    refresh();
+    if (doseLock.current || !confirmDose) return;
+    if (!isPositiveFinite(profile.doseMg)) {
+      setError('Your saved dose is invalid. No dose was logged.');
+      setConfirmDose(false);
+      return;
+    }
+    doseLock.current = true;
+    setSavingDose(true);
+    setError('');
+    try {
+      await logDose({doseMg:profile.doseMg,takenAt:new Date().toISOString(),medication:profile.medication,form:profile.form,brand:profile.brand,site:supportsSite(profile.form)?site:null});
+      setConfirmDose(false);
+      try {
+        await refresh();
+      } catch {
+        setError('Dose saved, but the history could not refresh. Reopen the app before logging again.');
+      }
+    } catch {
+      setError('Could not save the dose. Please check your history before retrying.');
+      setConfirmDose(false);
+    } finally {
+      doseLock.current = false;
+      setSavingDose(false);
+    }
   };
 
+  const today = checkins.find(c=>c.day===localDay());
+  const review = weeklyReview(weights,doses,checkins);
   const last = doses[0];
   const lastText = last
-    ? `Last dose: ${last.doseMg} mg · ${new Date(last.takenAt).toLocaleString()}`
+    ? `Last dose: ${last.doseMg} mg · ${last.brand ?? 'Medication unknown'} · ${new Date(last.takenAt).toLocaleString()}`
     : 'No doses logged yet.';
 
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>Your plan</Text>
-      <Text style={styles.body}>
-        {profile.brand} ({profile.medication}) · {profile.doseMg} mg ·{' '}
-        {profile.form === 'Daily pill' ? 'every day' : `every ${profile.scheduleDay}`}
-      </Text>
-      <Text style={styles.body}>
-        Starting weight: {profile.startWeightLb} lb · Goal: {profile.goal}
-      </Text>
+      <Text style={styles.eyebrow}>YOUR JOURNEY</Text>
+      <Text style={styles.title}>Today</Text>
+      <View style={styles.hero}>
+        <Text style={styles.heroLabel}>RECORDED MEDICATION PLAN</Text>
+        <Text style={styles.heroTitle}>{profile.brand}</Text>
+        <Text style={styles.heroLabel}>{profile.doseMg} mg · {profile.form === 'Daily pill' ? 'Daily' : profile.scheduleDay}</Text>
+        <Text style={styles.heroLabel}>Last log: {last ? new Date(last.takenAt).toLocaleDateString() : 'None yet'}</Text>
+      </View>
 
-      <LevelCurve profile={profile} doses={doses} />
+      {/* Production release requires independent clinical and policy review. */}
+      {__DEV__ && <LevelCurve profile={profile} />}
 
-      <Pressable style={styles.button} onPress={take}>
-        <Text style={styles.buttonText}>Took my dose · {profile.doseMg} mg</Text>
-      </Pressable>
+      {confirmDose ? (
+        <View style={{ gap: 8 }}>
+          <Text style={styles.body}>Record a dose of {profile.doseMg} mg you have already taken?</Text>
+          {supportsSite(profile.form)&&<View style={styles.card}><Text style={styles.sectionTitle}>Recorded injection site (optional)</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{INJECTION_SITES.map(s=><Pressable key={s} disabled={savingDose} accessibilityRole="button" accessibilityState={{selected:site===s}} onPress={()=>setSite(v=>v===s?null:s)} style={{padding:10,borderWidth:1,borderColor:'#176B55',borderRadius:12,backgroundColor:site===s?'#DCE9DE':'white'}}><Text>{s}</Text></Pressable>)}</View><Text style={styles.row}>Record the location you used; no site recommendation is provided.</Text></View>}
+          <Pressable style={styles.button} onPress={take} disabled={savingDose}>
+            <Text style={styles.buttonText}>{savingDose ? 'Saving…' : 'Confirm dose log'}</Text>
+          </Pressable>
+          <Pressable disabled={savingDose} onPress={() => setConfirmDose(false)}>
+            <Text style={styles.body}>Cancel</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable style={styles.button} onPress={() => {setSite(null);setConfirmDose(true);}} disabled={savingDose}>
+          <Text style={styles.buttonText}>Took my dose · {profile.doseMg} mg</Text>
+        </Pressable>
+      )}
+      {!!error && <Text style={styles.error}>{error}</Text>}
 
       <Text style={styles.body}>{lastText}</Text>
       <Text style={styles.body}>Total doses logged: {doses.length}</Text>
       {doses.slice(0, 5).map((d) => (
         <Text key={d.id} style={styles.row}>
-          {d.doseMg} mg — {new Date(d.takenAt).toLocaleString()}
+          {d.doseMg} mg · {d.brand ?? 'Medication unknown'}{d.site ? ' · '+d.site : ''} — {new Date(d.takenAt).toLocaleString()}
         </Text>
       ))}
 
-      <Text style={styles.title}>Weight</Text>
-      {weights[0] ? (
-        <Text style={styles.body}>
-          Now: {weights[0].weightLb} lb ·{' '}
-          {(weights[0].weightLb - profile.startWeightLb).toFixed(1)} lb from start ({profile.startWeightLb} lb)
-        </Text>
-      ) : (
-        <Text style={styles.body}>No weigh-ins yet — log your first below.</Text>
-      )}
-      <Pressable style={styles.button} onPress={() => setShowWeightEntry(true)}>
+      {!hidden.includes('weight')&&<>
+      <ProgressCard weights={weights} startWeight={profile.startWeightLb} />
+      <Pressable style={styles.button} disabled={savingDose||confirmDose} onPress={() => setShowWeightEntry(true)}>
         <Text style={styles.buttonText}>Log weight</Text>
       </Pressable>
       {weights.slice(0, 5).map((w) => (
@@ -81,13 +155,56 @@ export default function Home() {
         </Text>
       ))}
 
+      </>}
+      {!hidden.includes('checkin')&&<View style={styles.card}>
+        <Text style={styles.eyebrow}>DAILY CHECK-IN</Text>
+        <Text style={styles.sectionTitle}>{today?'Check-in recorded':'How are you feeling?'}</Text>
+        <Text style={styles.body}>Appetite, energy, symptoms and personal notes.</Text>
+        <Pressable style={styles.button} disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setCheckin({entry:today})}><Text style={styles.buttonText}>{today?'Edit today’s check-in':'Start check-in'}</Text></Pressable>
+        {checkins.length>8&&<Pressable onPress={()=>setAllCheckins(v=>!v)}><Text style={styles.link}>{allCheckins?'Show recent check-ins':'Show all check-ins'}</Text></Pressable>}
+        {checkins.filter(c=>c.day!==localDay()).slice(0,allCheckins?undefined:7).map(c=><Pressable key={c.day} onPress={()=>setCheckin({entry:c})} disabled={savingDose||confirmDose||showWeightEntry}><Text style={styles.row}>{c.day} · Review or edit</Text></Pressable>)}
+      </View>}
+      {!hidden.includes('review')&&<View style={styles.card}>
+        <Text style={styles.eyebrow}>WEEKLY REVIEW</Text>
+        <Text style={styles.sectionTitle}>Your week in perspective</Text>
+        <Text style={styles.body}>A descriptive summary of your recorded history.</Text>
+        <Pressable onPress={()=>setShowReview(v=>!v)}><Text style={styles.link}>{showReview?'Hide summary':'View summary'}</Text></Pressable>
+        {showReview&&<>
+          <Text style={styles.row}>{review.from} — {review.to}</Text>
+          <Text style={styles.sectionTitle}>{review.doseCount} dose records · {review.checkinCount} check-in days</Text>
+          <Text style={styles.body}>{review.weightChange===null?'Not enough recorded weights to calculate a change.':review.weightChange.toFixed(1)+' lb change between '+review.weightCount+' recorded weigh-ins'}</Text>
+          {review.symptoms.map(([name,count])=><Text key={name} style={styles.row}>{name}: recorded on {count} day{count===1?'':'s'}</Text>)}
+          <Text style={styles.row}>Missing entries do not mean absence of symptoms. No clinical interpretation is provided.</Text>
+        </>}
+      </View>}
+      {!hidden.includes('inventory')&&<View style={styles.card}><Text style={styles.eyebrow}>YOUR SUPPLIES</Text><Text style={styles.sectionTitle}>Medication inventory</Text>
+        {inventory.slice(0,3).map(item=><Text key={item.id} style={styles.body}>{item.name} · {item.quantity} {item.unit.toLowerCase()}</Text>)}
+        {!inventory.length&&<Text style={styles.body}>Keep a manual count of supplies on hand.</Text>}
+        <Pressable disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setOrganization('inventory')}><Text style={styles.link}>Manage inventory</Text></Pressable>
+      </View>}
+      {!hidden.includes('reminder')&&<ReminderCard />}
+      <View style={styles.card}><Text style={styles.eyebrow}>APPOINTMENT READY</Text><Text style={styles.sectionTitle}>Bring your journal along</Text><Text style={styles.body}>Prepare a summary of recorded medication, weight and check-ins.</Text><Pressable disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setOrganization('report')}><Text style={styles.link}>Create appointment summary</Text></Pressable></View>
+      <Pressable disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setOrganization('preferences')}><Text style={styles.link}>Customize dashboard</Text></Pressable>
+      {organization&&<OrganizationSheet mode={organization} items={inventory} hidden={hidden} onClose={()=>setOrganization(null)} onRefresh={refresh}/>}
+      {hidden.includes('inventory')&&<Pressable disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setOrganization('inventory')}><Text style={styles.link}>Manage inventory</Text></Pressable>}
+      {hidden.includes('checkin')&&<Pressable disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setOrganization('preferences')}><Text style={styles.link}>Show check-in history in dashboard settings</Text></Pressable>}
+      {checkin&&<CheckInSheet entry={checkin.entry} onClose={()=>setCheckin(null)} onRefresh={refresh}/>}
+      <Pressable style={styles.button} disabled={savingDose || confirmDose || showWeightEntry} onPress={() => setShowData(true)}>
+        <Text style={styles.buttonText}>History &amp; settings</Text>
+      </Pressable>
+      {showData && <DataManager profile={profile} doses={doses} weights={weights} onClose={() => setShowData(false)} onRefresh={refresh} onReset={onReset} />}
+      <View style={styles.card}><Text style={styles.eyebrow}>ACCOUNT & SUPPORT</Text>{[['Manage Apple subscription','https://apps.apple.com/account/subscriptions'],['Privacy',PRIVACY_URL],['Terms',TERMS_URL],['Support',SUPPORT_URL]].filter(([,url])=>isHttps(url)).map(([label,url])=><Pressable key={label} onPress={()=>{void Linking.openURL(url).catch(()=>setError('Could not open link.'));}}><Text style={styles.link}>{label}</Text></Pressable>)}</View>
       <WeightEntrySheet
         visible={showWeightEntry}
         onClose={() => setShowWeightEntry(false)}
         onSave={async (w) => {
           await logWeight(w);
           setShowWeightEntry(false);
-          refresh();
+          try {
+            await refresh();
+          } catch {
+            setError('Weight saved, but the history could not refresh. Reopen the app to view it.');
+          }
         }}
       />
     </ScrollView>
@@ -95,10 +212,18 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 24, gap: 14, flexGrow: 1, justifyContent: 'center' },
-  title: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
+  container: { padding: 22, paddingTop: 64, paddingBottom: 48, gap: 16, flexGrow: 1, backgroundColor:'#F5F6F0' },
+  eyebrow:{color:'#46645A',fontSize:11,letterSpacing:1.5,fontWeight:'700'},
+  hero:{padding:24,borderRadius:26,backgroundColor:'#173D32',gap:9},
+  heroTitle:{color:'#FFFFFF',fontSize:30,fontWeight:'700'},
+  heroLabel:{color:'#D0E6D9',fontSize:13},
+  card:{backgroundColor:'white',borderRadius:24,padding:20,gap:12,borderWidth:1,borderColor:'#E2E8DF'},
+  sectionTitle:{color:'#173D32',fontSize:20,fontWeight:'700'},
+  link:{color:'#176B55',fontWeight:'700',paddingVertical:8},
+  error: { color: '#B42318', textAlign: 'center' },
+  title: { fontSize: 36, fontWeight: '700', color:'#173D32' },
   body: { color: '#444', fontSize: 15, textAlign: 'center' },
   row: { color: '#666', fontSize: 13, textAlign: 'center' },
-  button: { backgroundColor: '#0E7C66', borderRadius: 8, padding: 16 },
+  button: { backgroundColor: '#176B55', borderRadius: 16, padding: 16 },
   buttonText: { color: '#fff', textAlign: 'center', fontWeight: '700', fontSize: 16 },
 });
