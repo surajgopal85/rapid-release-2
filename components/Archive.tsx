@@ -4,6 +4,7 @@ import { loadProfile,type Profile } from '../store/profile';
 import { loadDoses,deleteDose,type Dose } from '../store/doses';
 import { loadWeights,deleteWeight,type WeightEntry } from '../store/weights';
 import { loadCheckIns,deleteCheckIn,type CheckIn } from '../store/checkins';
+import { cancelJournalReminder } from '../lib/reminders';
 import { exportHistory,deleteLocalData } from '../store/data';
 
 export default function Archive({onReset,onSubscribe,onPreview}: {onReset:()=>void;onSubscribe:()=>void;onPreview:()=>void}){
@@ -23,12 +24,13 @@ export default function Archive({onReset,onSubscribe,onPreview}: {onReset:()=>vo
   {!!notice&&<Text style={s.notice}>{notice}</Text>}{action('Refresh history',()=>{void run(refresh,false);})}
   {profile&&<View style={s.card}><Text style={s.heading}>Recorded plan</Text><Text>{profile.brand} · {profile.medication} · {profile.form}</Text><Text>{profile.doseMg} mg · {profile.scheduleDay} · Starting weight {profile.startWeightLb} lb</Text></View>}
   <Text style={s.heading}>Medication history ({doses.length})</Text>
-  {doses.map(d=><View key={d.id} style={s.card}><Text>{d.brand??'Medication unknown'} · {d.doseMg} mg</Text><Text>{new Date(d.takenAt).toLocaleString()}</Text>{remove('d'+d.id,()=>deleteDose(d.id))}</View>)}
+  {doses.map(d=><View key={d.id} style={s.card}><Text>{d.brand??'Medication unknown'} · {d.doseMg} mg{d.site?' · '+d.site:''}</Text><Text>{new Date(d.takenAt).toLocaleString()}</Text>{remove('d'+d.id,()=>deleteDose(d.id))}</View>)}
   <Text style={s.heading}>Weight history ({weights.length})</Text>
   {weights.map(w=><View key={w.id} style={s.card}><Text>{w.weightLb} lb · {new Date(w.loggedAt).toLocaleString()}</Text>{remove('w'+w.id,()=>deleteWeight(w.id))}</View>)}
   <Text style={s.heading}>Check-ins ({checkins.length})</Text>
   {checkins.map(c=><View key={c.day} style={s.card}><Text>{c.day} · Appetite {c.appetite??'—'} · Energy {c.energy??'—'}</Text><Text>{c.symptoms.join(', ')||'No symptoms recorded'}</Text>{!!c.notes&&<Text>{c.notes}</Text>}{remove('c'+c.day,()=>deleteCheckIn(c.day))}</View>)}
   <Text style={s.body}>CSV includes sensitive records. Share only with a trusted destination.</Text>
+  {action('Turn off journal reminder',()=>{void run(async()=>{await cancelJournalReminder();setNotice('Reminder turned off.');},false);})}
   {action('Export CSV',()=>{void run(exportHistory,false);})}
   <Text style={s.body}>Local deletion does not remove external copies or cancel Apple subscriptions.</Text>
   {action(confirm==='all'?'Confirm deletion of all local records':'Delete all local records',()=>{if(confirm==='all'){void run(async()=>{await deleteLocalData();onReset();},false);}else setConfirm('all');})}

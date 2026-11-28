@@ -4,6 +4,7 @@ import { type Profile, saveProfile } from '../store/profile';
 import { type Dose, logDose, updateDose, deleteDose } from '../store/doses';
 import { type WeightEntry, logWeight, updateWeight, deleteWeight } from '../store/weights';
 import { deleteLocalData, exportHistory } from '../store/data';
+import { INJECTION_SITES, supportsSite } from '../lib/injectionSites';
 import { parsePositiveDecimal } from '../lib/validation';
 import { BRANDS, DAYS, FORMS, GOALS, MEDICATIONS, localDateTime, parseLocalDateTime } from '../lib/records';
 
@@ -23,6 +24,7 @@ export default function DataManager({profile,doses,weights,onClose,onRefresh,onR
   const [medication,setMedication] = useState(profile.medication);
   const [form,setForm] = useState(profile.form);
   const [brand,setBrand] = useState(profile.brand);
+  const [site,setSite] = useState<string|null>(null);
   const [day,setDay] = useState(profile.scheduleDay);
   const [goal,setGoal] = useState(profile.goal);
   const [startWeight,setStartWeight] = useState(String(profile.startWeightLb));
@@ -42,6 +44,7 @@ export default function DataManager({profile,doses,weights,onClose,onRefresh,onR
     setMedication(dose ? dose.medication ?? UNKNOWN : profile.medication);
     setForm(dose ? dose.form ?? UNKNOWN : profile.form);
     setBrand(dose ? dose.brand ?? UNKNOWN : profile.brand);
+    setSite(dose?.site ?? null);
     setMode(kind);
   };
   const plan = () => {
@@ -77,7 +80,7 @@ export default function DataManager({profile,doses,weights,onClose,onRefresh,onR
     if (mode === 'dose') {
       const unknown = [medication,form,brand].filter(x => x === UNKNOWN).length;
       if (unknown !== 0 && (unknown !== 3 || id === null)) {setError('Choose all three medication fields, or leave all unknown for a legacy dose.');return;}
-      const input = {doseMg:number,takenAt:timestamp,medication:unknown ? null : medication,form:unknown ? null : form,brand:unknown ? null : brand};
+      const input = {doseMg:number,takenAt:timestamp,medication:unknown ? null : medication,form:unknown ? null : form,brand:unknown ? null : brand,site:unknown||!supportsSite(form)?null:site};
       void run(async () => {if (id === null) await logDose(input);else await updateDose(id,input);});
     } else if (mode === 'weight') {
       void run(async () => {if (id === null) await logWeight(number,timestamp);else await updateWeight(id,number,timestamp);});
@@ -111,7 +114,7 @@ export default function DataManager({profile,doses,weights,onClose,onRefresh,onR
         <Text style={styles.heading}>Dose history ({doses.length})</Text>
         {!doses.length && <Text>No records yet.</Text>}
         {doses.map(d => <Pressable accessibilityRole="button" disabled={busy} key={d.id} style={styles.record} onPress={() => begin('dose',d)}>
-          <Text style={styles.label}>{d.doseMg} mg · {d.brand ?? 'Medication unknown'}</Text>
+          <Text style={styles.label}>{d.doseMg} mg · {d.brand ?? 'Medication unknown'}{d.site?' · '+d.site:''}</Text>
           <Text>{new Date(d.takenAt).toLocaleString()} · Edit</Text>
         </Pressable>)}
         <Text style={styles.heading}>Weight history ({weights.length})</Text>
@@ -130,6 +133,7 @@ export default function DataManager({profile,doses,weights,onClose,onRefresh,onR
         {choices('Medication',legacy?[...MEDICATIONS,UNKNOWN]:MEDICATIONS,medication,setMedication)}
         {choices('Formulation',legacy?[...FORMS,UNKNOWN]:FORMS,form,setForm)}
         {choices('Brand or source',legacy?[...BRANDS,UNKNOWN]:BRANDS,brand,setBrand)}
+        {mode==='dose'&&supportsSite(form)&&choices('Recorded injection site (optional)',['Not recorded',...INJECTION_SITES],site??'Not recorded',v=>setSite(v==='Not recorded'?null:v))}
       </>}
       {(mode==='dose'||mode==='weight'||mode==='plan') && <>
         {field(mode==='weight'?'Weight (lb)':'Recorded dose (mg)',value,setValue,true)}
@@ -150,7 +154,7 @@ export default function DataManager({profile,doses,weights,onClose,onRefresh,onR
         {button('Back without saving',list)}
       </>}
       {mode==='reset' && <>
-        <Text>This removes your profile, dose and weight records from this app. Copies in backups or other apps may remain. This does not cancel an App Store subscription.</Text>
+        <Text>This removes your profile, dose, weight and check-in records from this app. Copies in backups or other apps may remain. This does not cancel an App Store subscription.</Text>
         {button('Permanently delete local records',() => {void run(async () => {await deleteLocalData();onReset();},false);},true)}
         {button('Cancel',list)}
       </>}

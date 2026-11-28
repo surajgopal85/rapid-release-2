@@ -7,6 +7,10 @@ import { isPositiveFinite } from '../lib/validation';
 import LevelCurve from './LevelCurve';
 import WeightEntrySheet from './WeightEntry';
 import DataManager from './DataManager';
+import ReminderCard from './ReminderCard';
+import { INJECTION_SITES, supportsSite } from '../lib/injectionSites';
+import { Linking } from 'react-native';
+import { PRIVACY_URL, SUPPORT_URL, TERMS_URL, isHttps } from '../config/branding';
 import CheckInSheet from './CheckInSheet';
 import ProgressCard from './ProgressCard';
 import { loadCheckIns, localDay, type CheckIn } from '../store/checkins';
@@ -24,6 +28,8 @@ export default function Home({onReset}: {onReset: () => void}) {
 
   const doseLock = useRef(false);
   const [confirmDose, setConfirmDose] = useState(false);
+  const [site,setSite] = useState<string|null>(null);
+  const [allCheckins,setAllCheckins] = useState(false);
   const [savingDose, setSavingDose] = useState(false);
   const [error, setError] = useState('');
   const [loadingFailed, setLoadingFailed] = useState(false);
@@ -66,7 +72,7 @@ export default function Home({onReset}: {onReset: () => void}) {
     setSavingDose(true);
     setError('');
     try {
-      await logDose({doseMg:profile.doseMg,takenAt:new Date().toISOString(),medication:profile.medication,form:profile.form,brand:profile.brand});
+      await logDose({doseMg:profile.doseMg,takenAt:new Date().toISOString(),medication:profile.medication,form:profile.form,brand:profile.brand,site:supportsSite(profile.form)?site:null});
       setConfirmDose(false);
       try {
         await refresh();
@@ -106,6 +112,7 @@ export default function Home({onReset}: {onReset: () => void}) {
       {confirmDose ? (
         <View style={{ gap: 8 }}>
           <Text style={styles.body}>Record a dose of {profile.doseMg} mg you have already taken?</Text>
+          {supportsSite(profile.form)&&<View style={styles.card}><Text style={styles.sectionTitle}>Recorded injection site (optional)</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{INJECTION_SITES.map(s=><Pressable key={s} disabled={savingDose} accessibilityRole="button" accessibilityState={{selected:site===s}} onPress={()=>setSite(v=>v===s?null:s)} style={{padding:10,borderWidth:1,borderColor:'#176B55',borderRadius:12,backgroundColor:site===s?'#DCE9DE':'white'}}><Text>{s}</Text></Pressable>)}</View><Text style={styles.row}>Record the location you used; no site recommendation is provided.</Text></View>}
           <Pressable style={styles.button} onPress={take} disabled={savingDose}>
             <Text style={styles.buttonText}>{savingDose ? 'Saving…' : 'Confirm dose log'}</Text>
           </Pressable>
@@ -114,7 +121,7 @@ export default function Home({onReset}: {onReset: () => void}) {
           </Pressable>
         </View>
       ) : (
-        <Pressable style={styles.button} onPress={() => setConfirmDose(true)} disabled={savingDose}>
+        <Pressable style={styles.button} onPress={() => {setSite(null);setConfirmDose(true);}} disabled={savingDose}>
           <Text style={styles.buttonText}>Took my dose · {profile.doseMg} mg</Text>
         </Pressable>
       )}
@@ -124,7 +131,7 @@ export default function Home({onReset}: {onReset: () => void}) {
       <Text style={styles.body}>Total doses logged: {doses.length}</Text>
       {doses.slice(0, 5).map((d) => (
         <Text key={d.id} style={styles.row}>
-          {d.doseMg} mg · {d.brand ?? 'Medication unknown'} — {new Date(d.takenAt).toLocaleString()}
+          {d.doseMg} mg · {d.brand ?? 'Medication unknown'}{d.site ? ' · '+d.site : ''} — {new Date(d.takenAt).toLocaleString()}
         </Text>
       ))}
 
@@ -143,7 +150,8 @@ export default function Home({onReset}: {onReset: () => void}) {
         <Text style={styles.sectionTitle}>{today?'Check-in recorded':'How are you feeling?'}</Text>
         <Text style={styles.body}>Appetite, energy, symptoms and personal notes.</Text>
         <Pressable style={styles.button} disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setCheckin({entry:today})}><Text style={styles.buttonText}>{today?'Edit today’s check-in':'Start check-in'}</Text></Pressable>
-        {checkins.filter(c=>c.day!==localDay()).slice(0,7).map(c=><Pressable key={c.day} onPress={()=>setCheckin({entry:c})} disabled={savingDose||confirmDose||showWeightEntry}><Text style={styles.row}>{c.day} · Review or edit</Text></Pressable>)}
+        {checkins.length>8&&<Pressable onPress={()=>setAllCheckins(v=>!v)}><Text style={styles.link}>{allCheckins?'Show recent check-ins':'Show all check-ins'}</Text></Pressable>}
+        {checkins.filter(c=>c.day!==localDay()).slice(0,allCheckins?undefined:7).map(c=><Pressable key={c.day} onPress={()=>setCheckin({entry:c})} disabled={savingDose||confirmDose||showWeightEntry}><Text style={styles.row}>{c.day} · Review or edit</Text></Pressable>)}
       </View>
       <View style={styles.card}>
         <Text style={styles.eyebrow}>WEEKLY REVIEW</Text>
@@ -158,11 +166,13 @@ export default function Home({onReset}: {onReset: () => void}) {
           <Text style={styles.row}>Missing entries do not mean absence of symptoms. No clinical interpretation is provided.</Text>
         </>}
       </View>
+      <ReminderCard />
       {checkin&&<CheckInSheet entry={checkin.entry} onClose={()=>setCheckin(null)} onRefresh={refresh}/>}
       <Pressable style={styles.button} disabled={savingDose || confirmDose || showWeightEntry} onPress={() => setShowData(true)}>
         <Text style={styles.buttonText}>History &amp; settings</Text>
       </Pressable>
       {showData && <DataManager profile={profile} doses={doses} weights={weights} onClose={() => setShowData(false)} onRefresh={refresh} onReset={onReset} />}
+      <View style={styles.card}><Text style={styles.eyebrow}>ACCOUNT & SUPPORT</Text>{[['Manage Apple subscription','https://apps.apple.com/account/subscriptions'],['Privacy',PRIVACY_URL],['Terms',TERMS_URL],['Support',SUPPORT_URL]].filter(([,url])=>isHttps(url)).map(([label,url])=><Pressable key={label} onPress={()=>{void Linking.openURL(url).catch(()=>setError('Could not open link.'));}}><Text style={styles.link}>{label}</Text></Pressable>)}</View>
       <WeightEntrySheet
         visible={showWeightEntry}
         onClose={() => setShowWeightEntry(false)}

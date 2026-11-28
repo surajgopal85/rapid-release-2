@@ -5,6 +5,7 @@ import { getDb } from './db';
 import { loadDoses } from './doses';
 import { loadWeights } from './weights';
 import { loadProfile } from './profile';
+import { cancelJournalReminder } from '../lib/reminders';
 import { loadCheckIns } from './checkins';
 import { csvRows } from '../lib/records';
 
@@ -22,13 +23,13 @@ export async function exportHistory() {
   const weights = await loadWeights();
   const checkins = await loadCheckIns();
   const rows: (string | number | null)[][] = [
-    ['record_type','id','timestamp_utc','medication','form','brand','dose_mg','weight_lb','schedule_day','goal','local_day','appetite_1_to_5','energy_1_to_5','symptoms','notes'],
+    ['record_type','id','timestamp_utc','medication','form','brand','dose_mg','weight_lb','schedule_day','goal','local_day','appetite_1_to_5','energy_1_to_5','symptoms','notes','injection_site'],
   ];
   if (profile) rows.push(['current_profile',1,'',profile.medication,profile.form,profile.brand,profile.doseMg,profile.startWeightLb,profile.scheduleDay,profile.goal]);
-  for (const d of doses) rows.push(['dose',d.id,d.takenAt,d.medication,d.form,d.brand,d.doseMg,null,null,null]);
+  for (const d of doses) rows.push(['dose',d.id,d.takenAt,d.medication,d.form,d.brand,d.doseMg,null,null,null,null,null,null,null,null,d.site]);
   for (const w of weights) rows.push(['weight',w.id,w.loggedAt,null,null,null,null,w.weightLb,null,null]);
-  for (const row of rows.slice(1)) while (row.length < 15) row.push(null);
-  for (const c of checkins) rows.push(['checkin',null,c.recordedAt,null,null,null,null,null,null,null,c.day,c.appetite,c.energy,c.symptoms.join('; '),c.notes]);
+  for (const row of rows.slice(1)) while (row.length < 16) row.push(null);
+  for (const c of checkins) rows.push(['checkin',null,c.recordedAt,null,null,null,null,null,null,null,c.day,c.appetite,c.energy,c.symptoms.join('; '),c.notes,null]);
   const file = exportFile();
   try {
     file.create();
@@ -42,6 +43,7 @@ export async function exportHistory() {
 export async function deleteLocalData() {
   // A failed cache cleanup must not be reported as a successful full reset.
   await removeExportFile();
+  await cancelJournalReminder();
   const db = await getDb();
   // UI serializes mutations. All stores use this one handle.
   await db.withTransactionAsync(async () => {
