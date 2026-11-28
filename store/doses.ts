@@ -1,43 +1,37 @@
-import * as SQLite from 'expo-sqlite';
+import { getDb } from './db';
 import { isPositiveFinite } from '../lib/validation';
+import { assertIdentity, assertRecordedTime, type MedicationIdentity } from '../lib/records';
 
-export type Dose = {
-  id: number;
-  doseMg: number;
-  takenAt: string; // ISO timestamp
-};
+export type Dose = MedicationIdentity & { id: number; doseMg: number; takenAt: string };
+export type DoseInput = Omit<Dose, 'id'>;
 
-let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
-
-async function getDb() {
-  if (!dbPromise) {
-    dbPromise = (async () => {
-      const db = await SQLite.openDatabaseAsync('glp1.db');
-      await db.execAsync(`
-    CREATE TABLE IF NOT EXISTS doses (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      doseMg REAL NOT NULL,
-      takenAt TEXT NOT NULL
-    );
-  `);
-      return db;
-    })().catch((error) => {
-      dbPromise = null;
-      throw error;
-    });
-  }
-  return dbPromise;
+function validate(input: DoseInput) {
+  if (!isPositiveFinite(input.doseMg)) throw new Error('Invalid dose record');
+  assertRecordedTime(input.takenAt);
+  assertIdentity(input);
 }
-export async function logDose(doseMg: number) {
-  if (!isPositiveFinite(doseMg)) throw new Error('Invalid record value');
-  const d = await getDb();
-  await d.runAsync('INSERT INTO doses (doseMg, takenAt) VALUES (?, ?)', [
-    doseMg,
-    new Date().toISOString(),
-  ]);
+export async function logDose(input: DoseInput) {
+  validate(input);
+  if (!input.medication || !input.form || !input.brand) throw new Error('Medication identity required');
+  const db = await getDb();
+  const result = await db.runAsync(
+    'INSERT INTO doses (doseMg,takenAt,medication,form,brand) VALUES (?,?,?,?,?)',
+    [input.doseMg,input.takenAt,input.medication,input.form,input.brand]);
+  return result.lastInsertRowId;
 }
-
+export async function updateDose(id: number, input: DoseInput) {
+  validate(input);
+  const db = await getDb();
+  const result = await db.runAsync(
+    'UPDATE doses SET doseMg=?,takenAt=?,medication=?,form=?,brand=? WHERE id=?',
+    [input.doseMg,input.takenAt,input.medication,input.form,input.brand,id]);
+  if (result.changes !== 1) throw new Error('Dose not found');
+}
+export async function deleteDose(id: number) {
+  const db = await getDb();
+  const result = await db.runAsync('DELETE FROM doses WHERE id=?', [id]);
+  if (result.changes !== 1) throw new Error('Dose not found');
+}
 export async function loadDoses(): Promise<Dose[]> {
-  const d = await getDb();
-  return d.getAllAsync<Dose>('SELECT * FROM doses ORDER BY takenAt DESC');
+  return (await getDb()).getAllAsync<Dose>('SELECT * FROM doses ORDER BY takenAt DESC,id DESC');
 }

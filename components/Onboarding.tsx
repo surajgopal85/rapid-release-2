@@ -4,11 +4,7 @@ import Paywall from './Paywall';
 import { saveProfile } from '../store/profile';
 import { parsePositiveDecimal } from '../lib/validation';
 
-const MEDS = ['Semaglutide', 'Tirzepatide', 'Other'];
-const FORMS = ['Weekly shot', 'Daily pill', 'Compounded vial'];
-const BRANDS = ['Ozempic', 'Wegovy', 'Mounjaro', 'Zepbound', 'Compounded', 'Telehealth'];
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const GOALS = ['Lose weight', 'Maintain weight', 'Just track my doses'];
+import { MEDICATIONS as MEDS, FORMS, BRANDS, DAYS, GOALS } from '../lib/records';
 
 export default function Onboarding({ onComplete }: { onComplete?: () => void }) {
   const [step, setStep] = useState(0);

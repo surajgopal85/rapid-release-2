@@ -1,0 +1,46 @@
+import * as SQLite from 'expo-sqlite';
+
+let opening: Promise<SQLite.SQLiteDatabase> | null = null;
+export async function getDb() {
+  if (!opening) {
+    opening = (async () => {
+      const db = await SQLite.openDatabaseAsync('glp1.db');
+      try {
+        await db.execAsync('PRAGMA secure_delete = ON');
+        // Only initialization runs here; no other store can use the handle yet.
+        await db.withTransactionAsync(async () => {
+          const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+          if ((version?.user_version ?? 0) > 1) throw new Error('Unsupported database version');
+          await db.execAsync(`
+            CREATE TABLE IF NOT EXISTS profile (
+              id INTEGER PRIMARY KEY CHECK (id = 1), medication TEXT, form TEXT, brand TEXT,
+              doseMg REAL, scheduleDay TEXT, startWeightLb REAL, goal TEXT
+            );
+            CREATE TABLE IF NOT EXISTS doses (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, doseMg REAL NOT NULL, takenAt TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS weights (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, weightLb REAL NOT NULL, loggedAt TEXT NOT NULL
+            );
+          `);
+          const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(doses)');
+          for (const name of ['medication', 'form', 'brand']) {
+            if (!columns.some(c => c.name === name)) {
+              // The names are fixed constants, never user input. Legacy rows remain NULL.
+              await db.execAsync('ALTER TABLE doses ADD COLUMN ' + name + ' TEXT');
+            }
+          }
+          await db.execAsync('PRAGMA user_version = 1');
+        });
+        return db;
+      } catch (error) {
+        await db.closeAsync();
+        throw error;
+      }
+    })().catch(error => {
+      opening = null;
+      throw error;
+    });
+  }
+  return opening;
+}

@@ -1,4 +1,5 @@
-import * as SQLite from 'expo-sqlite';
+import { getDb } from './db';
+import { assertIdentity, DAYS, GOALS } from '../lib/records';
 import { isPositiveFinite } from '../lib/validation';
 
 export type Profile = {
@@ -11,30 +12,12 @@ export type Profile = {
   goal: string;
 };
 
-let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
-
-export async function initDb() {
-  if (!dbPromise) {
-    dbPromise = (async () => {
-      const db = await SQLite.openDatabaseAsync('glp1.db');
-      await db.execAsync(`
-    CREATE TABLE IF NOT EXISTS profile (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      medication TEXT, form TEXT, brand TEXT,
-      doseMg REAL, scheduleDay TEXT,
-      startWeightLb REAL, goal TEXT
-    );
-  `);
-      return db;
-    })().catch((error) => {
-      dbPromise = null;
-      throw error;
-    });
-  }
-  return dbPromise;
-}
+export const initDb = getDb;
 export async function saveProfile(p: Profile) {
   if (!isPositiveFinite(p.doseMg) || !isPositiveFinite(p.startWeightLb)) throw new Error('Invalid record value');
+  assertIdentity(p);
+  if (!p.medication || !p.form || !p.brand || !GOALS.includes(p.goal) ||
+      (p.form === 'Daily pill' ? p.scheduleDay !== 'Daily' : !DAYS.includes(p.scheduleDay))) throw new Error('Invalid plan');
   const d = await initDb();
   await d.runAsync(
     `INSERT OR REPLACE INTO profile

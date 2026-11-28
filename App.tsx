@@ -28,7 +28,7 @@ export default function App() {
       </View>
     );
   }
-  if (screen === 'home') return <Home />;
+  if (screen === 'home') return <Home onReset={() => setScreen('onboarding')} />;
   return <Onboarding onComplete={() => setScreen('home')} />;
 }
 

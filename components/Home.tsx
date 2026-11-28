@@ -6,12 +6,14 @@ import { loadWeights, logWeight, type WeightEntry as WeightRow } from '../store/
 import { isPositiveFinite } from '../lib/validation';
 import LevelCurve from './LevelCurve';
 import WeightEntrySheet from './WeightEntry';
+import DataManager from './DataManager';
 
-export default function Home() {
+export default function Home({onReset}: {onReset: () => void}) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [doses, setDoses] = useState<Dose[]>([]);
   const [weights, setWeights] = useState<WeightRow[]>([]);
   const [showWeightEntry, setShowWeightEntry] = useState(false);
+  const [showData, setShowData] = useState(false);
 
   const doseLock = useRef(false);
   const [confirmDose, setConfirmDose] = useState(false);
@@ -55,7 +57,7 @@ export default function Home() {
     setSavingDose(true);
     setError('');
     try {
-      await logDose(profile.doseMg);
+      await logDose({doseMg:profile.doseMg,takenAt:new Date().toISOString(),medication:profile.medication,form:profile.form,brand:profile.brand});
       setConfirmDose(false);
       try {
         await refresh();
@@ -73,7 +75,7 @@ export default function Home() {
 
   const last = doses[0];
   const lastText = last
-    ? `Last dose: ${last.doseMg} mg · ${new Date(last.takenAt).toLocaleString()}`
+    ? `Last dose: ${last.doseMg} mg · ${last.brand ?? 'Medication unknown'} · ${new Date(last.takenAt).toLocaleString()}`
     : 'No doses logged yet.';
 
   return (
@@ -111,7 +113,7 @@ export default function Home() {
       <Text style={styles.body}>Total doses logged: {doses.length}</Text>
       {doses.slice(0, 5).map((d) => (
         <Text key={d.id} style={styles.row}>
-          {d.doseMg} mg — {new Date(d.takenAt).toLocaleString()}
+          {d.doseMg} mg · {d.brand ?? 'Medication unknown'} — {new Date(d.takenAt).toLocaleString()}
         </Text>
       ))}
 
@@ -133,6 +135,10 @@ export default function Home() {
         </Text>
       ))}
 
+      <Pressable style={styles.button} disabled={savingDose || confirmDose || showWeightEntry} onPress={() => setShowData(true)}>
+        <Text style={styles.buttonText}>History &amp; settings</Text>
+      </Pressable>
+      {showData && <DataManager profile={profile} doses={doses} weights={weights} onClose={() => setShowData(false)} onRefresh={refresh} onReset={onReset} />}
       <WeightEntrySheet
         visible={showWeightEntry}
         onClose={() => setShowWeightEntry(false)}
