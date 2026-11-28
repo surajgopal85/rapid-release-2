@@ -5,14 +5,17 @@ import { loadDoses,deleteDose,type Dose } from '../store/doses';
 import { loadWeights,deleteWeight,type WeightEntry } from '../store/weights';
 import { loadCheckIns,deleteCheckIn,type CheckIn } from '../store/checkins';
 import { cancelJournalReminder } from '../lib/reminders';
+import { loadInventory,deleteInventory } from '../store/organization';
+import type { InventoryItem } from '../lib/organization';
 import { exportHistory,deleteLocalData } from '../store/data';
 
 export default function Archive({onReset,onSubscribe,onPreview}: {onReset:()=>void;onSubscribe:()=>void;onPreview:()=>void}){
  const [profile,setProfile]=useState<Profile|null>(null);
  const [doses,setDoses]=useState<Dose[]>([]);const [weights,setWeights]=useState<WeightEntry[]>([]);const [checkins,setCheckins]=useState<CheckIn[]>([]);
+ const [inventory,setInventory]=useState<InventoryItem[]>([]);
  const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [confirm,setConfirm]=useState('');
  const lock=useRef(false);
- const refresh=useCallback(async()=>{setProfile(await loadProfile());setDoses(await loadDoses());setWeights(await loadWeights());setCheckins(await loadCheckIns());},[]);
+ const refresh=useCallback(async()=>{setProfile(await loadProfile());setDoses(await loadDoses());setWeights(await loadWeights());setCheckins(await loadCheckIns());setInventory(await loadInventory());},[]);
  useEffect(()=>{void refresh().catch(()=>setNotice('Could not load all records. Retry.'));},[refresh]);
  const run=async(work:()=>Promise<void>,reload=true)=>{if(lock.current)return;lock.current=true;setBusy(true);setNotice('');
  try{await work();setConfirm('');if(reload)await refresh();}catch{setNotice('Could not complete the action. Check your history and try again.');}finally{lock.current=false;setBusy(false);}};
@@ -29,6 +32,8 @@ export default function Archive({onReset,onSubscribe,onPreview}: {onReset:()=>vo
   {weights.map(w=><View key={w.id} style={s.card}><Text>{w.weightLb} lb · {new Date(w.loggedAt).toLocaleString()}</Text>{remove('w'+w.id,()=>deleteWeight(w.id))}</View>)}
   <Text style={s.heading}>Check-ins ({checkins.length})</Text>
   {checkins.map(c=><View key={c.day} style={s.card}><Text>{c.day} · Appetite {c.appetite??'—'} · Energy {c.energy??'—'}</Text><Text>{c.symptoms.join(', ')||'No symptoms recorded'}</Text>{!!c.notes&&<Text>{c.notes}</Text>}{remove('c'+c.day,()=>deleteCheckIn(c.day))}</View>)}
+  <Text style={s.heading}>Inventory ({inventory.length})</Text>
+  {inventory.map(item=><View key={item.id} style={s.card}><Text>{item.name} · {item.quantity} {item.unit.toLowerCase()}</Text><Text>Updated {new Date(item.updatedAt).toLocaleString()}</Text>{remove('i'+item.id,()=>deleteInventory(item.id))}</View>)}
   <Text style={s.body}>CSV includes sensitive records. Share only with a trusted destination.</Text>
   {action('Turn off journal reminder',()=>{void run(async()=>{await cancelJournalReminder();setNotice('Reminder turned off.');},false);})}
   {action('Export CSV',()=>{void run(exportHistory,false);})}

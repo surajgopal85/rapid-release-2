@@ -15,6 +15,9 @@ import CheckInSheet from './CheckInSheet';
 import ProgressCard from './ProgressCard';
 import { loadCheckIns, localDay, type CheckIn } from '../store/checkins';
 import { weeklyReview } from '../lib/progress';
+import OrganizationSheet from './OrganizationSheet';
+import { loadInventory,loadHiddenSections } from '../store/organization';
+import type { InventoryItem,Section } from '../lib/organization';
 
 export default function Home({onReset}: {onReset: () => void}) {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -25,6 +28,9 @@ export default function Home({onReset}: {onReset: () => void}) {
   const [checkins,setCheckins] = useState<CheckIn[]>([]);
   const [checkin,setCheckin] = useState<{entry?:CheckIn}|null>(null);
   const [showReview,setShowReview] = useState(false);
+  const [inventory,setInventory]=useState<InventoryItem[]>([]);
+  const [hidden,setHidden]=useState<Section[]>([]);
+  const [organization,setOrganization]=useState<'inventory'|'preferences'|'report'|null>(null);
 
   const doseLock = useRef(false);
   const [confirmDose, setConfirmDose] = useState(false);
@@ -39,6 +45,9 @@ export default function Home({onReset}: {onReset: () => void}) {
     const nextDoses = await loadDoses();
     const nextWeights = await loadWeights();
     const nextCheckins = await loadCheckIns();
+    const nextInventory=await loadInventory();
+    const nextHidden=await loadHiddenSections();
+    setInventory(nextInventory);setHidden(nextHidden);
     setCheckins(nextCheckins);
     setProfile(nextProfile);
     setDoses(nextDoses);
@@ -135,8 +144,9 @@ export default function Home({onReset}: {onReset: () => void}) {
         </Text>
       ))}
 
+      {!hidden.includes('weight')&&<>
       <ProgressCard weights={weights} startWeight={profile.startWeightLb} />
-      <Pressable style={styles.button} onPress={() => setShowWeightEntry(true)}>
+      <Pressable style={styles.button} disabled={savingDose||confirmDose} onPress={() => setShowWeightEntry(true)}>
         <Text style={styles.buttonText}>Log weight</Text>
       </Pressable>
       {weights.slice(0, 5).map((w) => (
@@ -145,15 +155,16 @@ export default function Home({onReset}: {onReset: () => void}) {
         </Text>
       ))}
 
-      <View style={styles.card}>
+      </>}
+      {!hidden.includes('checkin')&&<View style={styles.card}>
         <Text style={styles.eyebrow}>DAILY CHECK-IN</Text>
         <Text style={styles.sectionTitle}>{today?'Check-in recorded':'How are you feeling?'}</Text>
         <Text style={styles.body}>Appetite, energy, symptoms and personal notes.</Text>
         <Pressable style={styles.button} disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setCheckin({entry:today})}><Text style={styles.buttonText}>{today?'Edit today’s check-in':'Start check-in'}</Text></Pressable>
         {checkins.length>8&&<Pressable onPress={()=>setAllCheckins(v=>!v)}><Text style={styles.link}>{allCheckins?'Show recent check-ins':'Show all check-ins'}</Text></Pressable>}
         {checkins.filter(c=>c.day!==localDay()).slice(0,allCheckins?undefined:7).map(c=><Pressable key={c.day} onPress={()=>setCheckin({entry:c})} disabled={savingDose||confirmDose||showWeightEntry}><Text style={styles.row}>{c.day} · Review or edit</Text></Pressable>)}
-      </View>
-      <View style={styles.card}>
+      </View>}
+      {!hidden.includes('review')&&<View style={styles.card}>
         <Text style={styles.eyebrow}>WEEKLY REVIEW</Text>
         <Text style={styles.sectionTitle}>Your week in perspective</Text>
         <Text style={styles.body}>A descriptive summary of your recorded history.</Text>
@@ -165,8 +176,18 @@ export default function Home({onReset}: {onReset: () => void}) {
           {review.symptoms.map(([name,count])=><Text key={name} style={styles.row}>{name}: recorded on {count} day{count===1?'':'s'}</Text>)}
           <Text style={styles.row}>Missing entries do not mean absence of symptoms. No clinical interpretation is provided.</Text>
         </>}
-      </View>
-      <ReminderCard />
+      </View>}
+      {!hidden.includes('inventory')&&<View style={styles.card}><Text style={styles.eyebrow}>YOUR SUPPLIES</Text><Text style={styles.sectionTitle}>Medication inventory</Text>
+        {inventory.slice(0,3).map(item=><Text key={item.id} style={styles.body}>{item.name} · {item.quantity} {item.unit.toLowerCase()}</Text>)}
+        {!inventory.length&&<Text style={styles.body}>Keep a manual count of supplies on hand.</Text>}
+        <Pressable disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setOrganization('inventory')}><Text style={styles.link}>Manage inventory</Text></Pressable>
+      </View>}
+      {!hidden.includes('reminder')&&<ReminderCard />}
+      <View style={styles.card}><Text style={styles.eyebrow}>APPOINTMENT READY</Text><Text style={styles.sectionTitle}>Bring your journal along</Text><Text style={styles.body}>Prepare a summary of recorded medication, weight and check-ins.</Text><Pressable disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setOrganization('report')}><Text style={styles.link}>Create appointment summary</Text></Pressable></View>
+      <Pressable disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setOrganization('preferences')}><Text style={styles.link}>Customize dashboard</Text></Pressable>
+      {organization&&<OrganizationSheet mode={organization} items={inventory} hidden={hidden} onClose={()=>setOrganization(null)} onRefresh={refresh}/>}
+      {hidden.includes('inventory')&&<Pressable disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setOrganization('inventory')}><Text style={styles.link}>Manage inventory</Text></Pressable>}
+      {hidden.includes('checkin')&&<Pressable disabled={savingDose||confirmDose||showWeightEntry} onPress={()=>setOrganization('preferences')}><Text style={styles.link}>Show check-in history in dashboard settings</Text></Pressable>}
       {checkin&&<CheckInSheet entry={checkin.entry} onClose={()=>setCheckin(null)} onRefresh={refresh}/>}
       <Pressable style={styles.button} disabled={savingDose || confirmDose || showWeightEntry} onPress={() => setShowData(true)}>
         <Text style={styles.buttonText}>History &amp; settings</Text>
