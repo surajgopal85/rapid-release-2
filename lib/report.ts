@@ -5,7 +5,8 @@ import type { CheckIn } from '../store/checkins';
 
 export type ReportInput={profile:Profile|null;doses:Dose[];weights:WeightEntry[];checkins:CheckIn[];days:30|90;includeNotes:boolean;now?:Date};
 export function escapeHtml(value:unknown):string {
-  return String(value??'Not recorded').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+  const entities: Record<string,string> = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+  return String(value??'Not recorded').replace(/[&<>"']/g,c=>entities[c]);
 }
 export function buildAppointmentReport(input:ReportInput):string{
   const now=input.now??new Date(),start=new Date(now);
