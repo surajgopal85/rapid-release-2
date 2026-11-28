@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { BRAND, PRICING } from '../config/branding';
 
-export default function Paywall() {
+export default function Paywall({ onContinue }: { onContinue?: () => void }) {
   const [notice, setNotice] = useState('');
   const pending = () =>
     setNotice('Sandbox products pending — checkout connects once store products exist.');
@@ -20,6 +20,11 @@ export default function Paywall() {
         <Pressable style={styles.button} onPress={pending}>
           <Text style={styles.buttonText}>Start free trial</Text>
         </Pressable>
+        {onContinue && (
+          <Pressable onPress={onContinue}>
+            <Text style={styles.link}>Sandbox: continue to app</Text>
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.card}>

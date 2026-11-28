@@ -9,7 +9,7 @@ const BRANDS = ['Ozempic', 'Wegovy', 'Mounjaro', 'Zepbound', 'Compounded', 'Tele
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const GOALS = ['Lose weight', 'Maintain weight', 'Just track my doses'];
 
-export default function Onboarding() {
+export default function Onboarding({ onComplete }: { onComplete?: () => void }) {
   const [step, setStep] = useState(0);
   const [done, setDone] = useState(false);
   const [medication, setMedication] = useState('');
@@ -20,7 +20,7 @@ export default function Onboarding() {
   const [weight, setWeight] = useState('');
   const [goal, setGoal] = useState('');
 
-  if (done) return <Paywall />;
+  if (done) return <Paywall onContinue={onComplete} />;
 
   const chips = (options: string[], pick: (v: string) => void) =>
     options.map((o) => (
