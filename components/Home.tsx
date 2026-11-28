@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { loadProfile, type Profile } from '../store/profile';
 import { loadDoses, logDose, type Dose } from '../store/doses';
 import { loadWeights, logWeight, type WeightEntry as WeightRow } from '../store/weights';
+import { isPositiveFinite } from '../lib/validation';
 import LevelCurve from './LevelCurve';
 import WeightEntrySheet from './WeightEntry';
 
@@ -12,25 +13,62 @@ export default function Home() {
   const [weights, setWeights] = useState<WeightRow[]>([]);
   const [showWeightEntry, setShowWeightEntry] = useState(false);
 
+  const doseLock = useRef(false);
+  const [confirmDose, setConfirmDose] = useState(false);
+  const [savingDose, setSavingDose] = useState(false);
+  const [error, setError] = useState('');
+  const [loadingFailed, setLoadingFailed] = useState(false);
+
   const refresh = useCallback(async () => {
-    setProfile(await loadProfile());
-    setDoses(await loadDoses());
-    setWeights(await loadWeights());
+    const nextProfile = await loadProfile();
+    const nextDoses = await loadDoses();
+    const nextWeights = await loadWeights();
+    setProfile(nextProfile);
+    setDoses(nextDoses);
+    setWeights(nextWeights);
+    setLoadingFailed(false);
   }, []);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    refresh().catch(() => setLoadingFailed(true));
+  }, [refresh]);
 
   if (!profile) {
     return (
       <View style={styles.container}>
-        <Text style={styles.body}>Loading your plan…</Text>
+        <Text style={styles.body}>{loadingFailed ? 'Could not load your plan.' : 'Loading your plan…'}</Text>
+        {loadingFailed && <Pressable style={styles.button} onPress={() => {
+          refresh().catch(() => setLoadingFailed(true));
+        }}><Text style={styles.buttonText}>Retry</Text></Pressable>}
       </View>
     );
   }
 
   const take = async () => {
-    await logDose(profile.doseMg);
-    refresh();
+    if (doseLock.current || !confirmDose) return;
+    if (!isPositiveFinite(profile.doseMg)) {
+      setError('Your saved dose is invalid. No dose was logged.');
+      setConfirmDose(false);
+      return;
+    }
+    doseLock.current = true;
+    setSavingDose(true);
+    setError('');
+    try {
+      await logDose(profile.doseMg);
+      setConfirmDose(false);
+      try {
+        await refresh();
+      } catch {
+        setError('Dose saved, but the history could not refresh. Reopen the app before logging again.');
+      }
+    } catch {
+      setError('Could not save the dose. Please check your history before retrying.');
+      setConfirmDose(false);
+    } finally {
+      doseLock.current = false;
+      setSavingDose(false);
+    }
   };
 
   const last = doses[0];
@@ -51,9 +89,22 @@ export default function Home() {
 
       <LevelCurve profile={profile} doses={doses} />
 
-      <Pressable style={styles.button} onPress={take}>
-        <Text style={styles.buttonText}>Took my dose · {profile.doseMg} mg</Text>
-      </Pressable>
+      {confirmDose ? (
+        <View style={{ gap: 8 }}>
+          <Text style={styles.body}>Record a dose of {profile.doseMg} mg you have already taken?</Text>
+          <Pressable style={styles.button} onPress={take} disabled={savingDose}>
+            <Text style={styles.buttonText}>{savingDose ? 'Saving…' : 'Confirm dose log'}</Text>
+          </Pressable>
+          <Pressable disabled={savingDose} onPress={() => setConfirmDose(false)}>
+            <Text style={styles.body}>Cancel</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable style={styles.button} onPress={() => setConfirmDose(true)} disabled={savingDose}>
+          <Text style={styles.buttonText}>Took my dose · {profile.doseMg} mg</Text>
+        </Pressable>
+      )}
+      {!!error && <Text style={styles.error}>{error}</Text>}
 
       <Text style={styles.body}>{lastText}</Text>
       <Text style={styles.body}>Total doses logged: {doses.length}</Text>
@@ -87,7 +138,11 @@ export default function Home() {
         onSave={async (w) => {
           await logWeight(w);
           setShowWeightEntry(false);
-          refresh();
+          try {
+            await refresh();
+          } catch {
+            setError('Weight saved, but the history could not refresh. Reopen the app to view it.');
+          }
         }}
       />
     </ScrollView>
@@ -96,6 +151,7 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   container: { padding: 24, gap: 14, flexGrow: 1, justifyContent: 'center' },
+  error: { color: '#B42318', textAlign: 'center' },
   title: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
   body: { color: '#444', fontSize: 15, textAlign: 'center' },
   row: { color: '#666', fontSize: 13, textAlign: 'center' },

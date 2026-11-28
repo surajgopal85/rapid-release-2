@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { isPositiveFinite } from '../lib/validation';
 
 export type Profile = {
   medication: string;
@@ -10,12 +11,13 @@ export type Profile = {
   goal: string;
 };
 
-let db: SQLite.SQLiteDatabase | null = null;
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 export async function initDb() {
-  if (db) return db;
-  db = await SQLite.openDatabaseAsync('glp1.db');
-  await db.execAsync(`
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const db = await SQLite.openDatabaseAsync('glp1.db');
+      await db.execAsync(`
     CREATE TABLE IF NOT EXISTS profile (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       medication TEXT, form TEXT, brand TEXT,
@@ -23,10 +25,16 @@ export async function initDb() {
       startWeightLb REAL, goal TEXT
     );
   `);
-  return db;
+      return db;
+    })().catch((error) => {
+      dbPromise = null;
+      throw error;
+    });
+  }
+  return dbPromise;
 }
-
 export async function saveProfile(p: Profile) {
+  if (!isPositiveFinite(p.doseMg) || !isPositiveFinite(p.startWeightLb)) throw new Error('Invalid record value');
   const d = await initDb();
   await d.runAsync(
     `INSERT OR REPLACE INTO profile
