@@ -1,3 +1,4 @@
+import { IosAuthorizationStatus } from "expo-notifications";
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 export const JOURNAL_REMINDER = 'journal-reminder-v1';
@@ -13,7 +14,7 @@ export async function setJournalReminder(hour:number,minute:number,weekday:numbe
   if(!Number.isInteger(hour)||hour<0||hour>23||!Number.isInteger(minute)||minute<0||minute>59||
     (weekday!==null&&(!Number.isInteger(weekday)||weekday<1||weekday>7)))throw new Error('Invalid reminder');
   let permission=await Notifications.getPermissionsAsync();
-  const allowed=()=>permission.granted||permission.ios?.status===Notifications.IosAuthorizationStatus.PROVISIONAL;
+  const allowed=()=>permission.granted||permission.ios?.status===IosAuthorizationStatus.PROVISIONAL;
   if(!allowed())permission=await Notifications.requestPermissionsAsync();
   if(!allowed())throw new Error('Permission not granted');
   const trigger: Notifications.SchedulableNotificationTriggerInput=weekday===null?

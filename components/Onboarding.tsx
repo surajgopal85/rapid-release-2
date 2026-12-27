@@ -143,7 +143,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
       </>}
 
       {step === 5 && <>
-        <Text style={styles.title}>What's your goal?</Text>
+        <Text style={styles.title}>What’s your goal?</Text>
         {chips(GOALS, setGoal)}
       </>}
       {!!error && <Text style={styles.error}>{error}</Text>}

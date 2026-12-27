@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView, Linking } from 'react-native';
 import { loadProfile, type Profile } from '../store/profile';
 import { loadDoses, logDose, type Dose } from '../store/doses';
 import { loadWeights, logWeight, type WeightEntry as WeightRow } from '../store/weights';
@@ -9,7 +9,6 @@ import WeightEntrySheet from './WeightEntry';
 import DataManager from './DataManager';
 import ReminderCard from './ReminderCard';
 import { INJECTION_SITES, supportsSite } from '../lib/injectionSites';
-import { Linking } from 'react-native';
 import { PRIVACY_URL, SUPPORT_URL, TERMS_URL, isHttps } from '../config/branding';
 import CheckInSheet from './CheckInSheet';
 import ProgressCard from './ProgressCard';
@@ -32,6 +31,8 @@ export default function Home({onReset}: {onReset: () => void}) {
   const [hidden,setHidden]=useState<Section[]>([]);
   const [organization,setOrganization]=useState<'inventory'|'preferences'|'report'|null>(null);
 
+  const [needsReload, setNeedsReload] = useState(false);
+  const [reviewed, setReviewed] = useState(false);
   const doseLock = useRef(false);
   const [confirmDose, setConfirmDose] = useState(false);
   const [site,setSite] = useState<string|null>(null);
@@ -56,7 +57,7 @@ export default function Home({onReset}: {onReset: () => void}) {
   }, []);
 
   useEffect(() => {
-    refresh().catch(() => setLoadingFailed(true));
+    void Promise.resolve().then(refresh).catch(() => setLoadingFailed(true));
   }, [refresh]);
 
   if (!profile) {
@@ -70,8 +71,10 @@ export default function Home({onReset}: {onReset: () => void}) {
     );
   }
 
+  const day = localDay();
+  const sameDay = doses.find(d => localDay(new Date(d.takenAt)) === day);
   const take = async () => {
-    if (doseLock.current || !confirmDose) return;
+    if (doseLock.current || !confirmDose || needsReload || (sameDay && !reviewed)) return;
     if (!isPositiveFinite(profile.doseMg)) {
       setError('Your saved dose is invalid. No dose was logged.');
       setConfirmDose(false);
@@ -81,15 +84,17 @@ export default function Home({onReset}: {onReset: () => void}) {
     setSavingDose(true);
     setError('');
     try {
-      await logDose({doseMg:profile.doseMg,takenAt:new Date().toISOString(),medication:profile.medication,form:profile.form,brand:profile.brand,site:supportsSite(profile.form)?site:null});
+      await logDose({doseMg:profile.doseMg,takenAt:new Date().toISOString(),medication:profile.medication,form:profile.form,brand:profile.brand,site:supportsSite(profile.form)?site:null}, doses[0]?.id ?? null);
       setConfirmDose(false);
       try {
         await refresh();
       } catch {
-        setError('Dose saved, but the history could not refresh. Reopen the app before logging again.');
+        setNeedsReload(true);
+        setError('Dose saved. Refresh history before logging again.');
       }
     } catch {
-      setError('Could not save the dose. Please check your history before retrying.');
+      setNeedsReload(true);
+      setError('Could not verify this entry. Refresh and check your history before retrying.');
       setConfirmDose(false);
     } finally {
       doseLock.current = false;
@@ -120,22 +125,47 @@ export default function Home({onReset}: {onReset: () => void}) {
 
       {confirmDose ? (
         <View style={{ gap: 8 }}>
-          <Text style={styles.body}>Record a dose of {profile.doseMg} mg you have already taken?</Text>
+          <Text style={styles.body}>Record {profile.brand} · {profile.doseMg} mg as already taken now?</Text>
+          {sameDay && <View style={styles.card}>
+            <Text accessibilityRole="alert" style={styles.sectionTitle}>Already logged today</Text>
+            <Text style={styles.body}>{sameDay.brand ?? 'Medication unknown'} · {sameDay.doseMg} mg at {new Date(sameDay.takenAt).toLocaleTimeString()}</Text>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{checked: reviewed}}
+              disabled={savingDose} onPress={() => setReviewed(v => !v)} style={{minHeight:44,justifyContent:'center'}}>
+              <Text style={styles.link}>{reviewed ? '✓' : '□'} This is a separate entry</Text>
+            </Pressable>
+          </View>}
+          <Text style={styles.row}>For an earlier time, cancel and use the history editor.</Text>
           {supportsSite(profile.form)&&<View style={styles.card}><Text style={styles.sectionTitle}>Recorded injection site (optional)</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{INJECTION_SITES.map(s=><Pressable key={s} disabled={savingDose} accessibilityRole="button" accessibilityState={{selected:site===s}} onPress={()=>setSite(v=>v===s?null:s)} style={{padding:10,borderWidth:1,borderColor:'#176B55',borderRadius:12,backgroundColor:site===s?'#DCE9DE':'white'}}><Text>{s}</Text></Pressable>)}</View><Text style={styles.row}>Record the location you used; no site recommendation is provided.</Text></View>}
-          <Pressable style={styles.button} onPress={take} disabled={savingDose}>
-            <Text style={styles.buttonText}>{savingDose ? 'Saving…' : 'Confirm dose log'}</Text>
+          <Pressable style={styles.button} accessibilityRole="button" onPress={take} disabled={savingDose || (!!sameDay && !reviewed)}>
+            <Text style={styles.buttonText}>{savingDose ? 'Saving…' : sameDay && !reviewed ? 'Review today’s entry above' : 'Confirm dose log'}</Text>
           </Pressable>
           <Pressable disabled={savingDose} onPress={() => setConfirmDose(false)}>
             <Text style={styles.body}>Cancel</Text>
           </Pressable>
         </View>
       ) : (
-        <Pressable style={styles.button} onPress={() => {setSite(null);setConfirmDose(true);}} disabled={savingDose}>
+        <Pressable style={styles.button} onPress={() => {setSite(null);setReviewed(false);setError('');setConfirmDose(true);}} disabled={savingDose || needsReload}>
           <Text style={styles.buttonText}>Took my dose · {profile.doseMg} mg</Text>
         </Pressable>
       )}
       {!!error && <Text style={styles.error}>{error}</Text>}
 
+      {needsReload && <Pressable accessibilityRole="button" style={styles.button} disabled={savingDose}
+        onPress={async () => {
+          if (doseLock.current) return;
+          doseLock.current = true;
+          setSavingDose(true);
+          try {
+            await refresh();
+            setNeedsReload(false);
+            setError('');
+          } catch {
+            setError('History still unavailable. Try refreshing again.');
+          } finally {
+            doseLock.current = false;
+            setSavingDose(false);
+          }
+        }}><Text style={styles.buttonText}>Refresh dose history</Text></Pressable>}
       <Text style={styles.body}>{lastText}</Text>
       <Text style={styles.body}>Total doses logged: {doses.length}</Text>
       {doses.slice(0, 5).map((d) => (

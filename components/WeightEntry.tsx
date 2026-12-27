@@ -47,7 +47,7 @@ export default function WeightEntry({
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
       <View style={styles.container}>
-        <Text style={styles.title}>Today's weight</Text>
+        <Text style={styles.title}>Today’s weight</Text>
         <View style={styles.inputRow}>
           <TextInput
             style={styles.input}
