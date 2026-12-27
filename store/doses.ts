@@ -12,13 +12,19 @@ function validate(input: DoseInput) {
   assertIdentity(input);
   if (!validSite(input.site,input.form)) throw new Error('Invalid recorded site');
 }
-export async function logDose(input: DoseInput) {
+export async function logDose(input: DoseInput, expectedLatestId?: number | null) {
   validate(input);
   if (!input.medication || !input.form || !input.brand) throw new Error('Medication identity required');
   const db = await getDb();
+  // Quick logging must still be based on the history the user saw.
+  // Manual history entry intentionally permits backdated records.
+  const guard = expectedLatestId === undefined ? '' :
+    ' WHERE (SELECT id FROM doses ORDER BY takenAt DESC,id DESC LIMIT 1) IS ?';
   const result = await db.runAsync(
-    'INSERT INTO doses (doseMg,takenAt,medication,form,brand,site) VALUES (?,?,?,?,?,?)',
-    [input.doseMg,input.takenAt,input.medication,input.form,input.brand,input.site??null]);
+    'INSERT INTO doses (doseMg,takenAt,medication,form,brand,site) SELECT ?,?,?,?,?,?' + guard,
+    [input.doseMg,input.takenAt,input.medication,input.form,input.brand,input.site??null,
+     ...(expectedLatestId === undefined ? [] : [expectedLatestId])]);
+  if (result.changes !== 1) throw new Error('Dose history changed');
   return result.lastInsertRowId;
 }
 export async function updateDose(id: number, input: DoseInput) {

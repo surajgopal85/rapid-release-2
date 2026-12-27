@@ -10,7 +10,7 @@ const validPolicies = isHttps(PRIVACY_URL) && isHttps(SUPPORT_URL);
 export default function Paywall({ready,onInfo,onBack}:Props) {
   const [offers,setOffers]=useState<Offer[]>([]);
   const [selected,setSelected]=useState('');
-  const [loading,setLoading]=useState(false);
+  const [loading,setLoading]=useState(ready);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   const [retry,setRetry]=useState(0);
@@ -18,7 +18,7 @@ export default function Paywall({ready,onInfo,onBack}:Props) {
   useEffect(()=>{
     if (!ready) return;
     let mounted=true;
-    setLoading(true);setNotice('');
+
     void (async()=>{
       try {
         const current=(await Purchases.getOfferings()).current;
@@ -58,7 +58,7 @@ export default function Paywall({ready,onInfo,onBack}:Props) {
   const open=(url:string)=>{if(isHttps(url))void Linking.openURL(url).catch(()=>setNotice('Could not open this link.'));};
   return <ScrollView contentContainerStyle={s.container}>
     <Pressable disabled={busy} onPress={onBack} accessibilityRole="button"><Text style={s.link}>‹ Back to preview or history</Text></Pressable>
-    <Text style={s.eyebrow}>THE COMPLETE JOURNAL</Text><Text style={s.title}>Make room for clarity.</Text>
+    <Text style={s.eyebrow}>THE COMPLETE JOURNAL</Text><Text style={s.title}>Keep your journal going.</Text>
     <Text style={s.body}>One place for your medication records, check-ins, weight history and weekly reviews.</Text>
     {['Unlimited personal records','Appetite, energy and symptom journal','Weight trends and weekly reviews','Your records remain accessible after cancellation'].map(t=><Text key={t} style={s.feature}>✓  {t}</Text>)}
     {loading&&<Text style={s.body}>Loading current App Store prices…</Text>}
@@ -70,9 +70,9 @@ export default function Paywall({ready,onInfo,onBack}:Props) {
     </Pressable>)}
     {current&&<><Pressable disabled={busy||!validPolicies} onPress={()=>{void run(false);}} style={[s.primary,(!validPolicies||busy)&&{opacity:.5}]}><Text style={s.white}>{busy?'Working…':current.trialDays?'Start free trial':'Continue to subscription'}</Text></Pressable>
       <Text style={s.body}>Renews at {current.pkg.product.priceString} per {current.period} unless canceled. Apple shows final price and any eligible offer before confirmation. Manage or cancel in Apple subscriptions.</Text></>}
-    {!validPolicies&&<Text style={s.notice}>Checkout is disabled until the developer configures published privacy and support links.</Text>}
+    {!validPolicies&&<Text style={s.notice}>Checkout is unavailable. You can still restore a purchase or return to your journal.</Text>}
     {!!notice&&<Text accessibilityRole="alert" style={s.notice}>{notice}</Text>}
-    {ready&&<><Pressable disabled={busy||loading} onPress={()=>setRetry(v=>v+1)}><Text style={s.link}>Refresh plans</Text></Pressable>
+    {ready&&<><Pressable disabled={busy||loading} onPress={()=>{setOffers([]);setNotice('');setLoading(true);setRetry(v=>v+1);}}><Text style={s.link}>Refresh plans</Text></Pressable>
     <Pressable disabled={busy} onPress={()=>{void run(true);}}><Text style={s.link}>Restore purchases</Text></Pressable></>}
     <Pressable onPress={()=>open('https://apps.apple.com/account/subscriptions')}><Text style={s.link}>Manage Apple subscriptions</Text></Pressable>
     <View style={s.links}>{isHttps(PRIVACY_URL)&&<Pressable onPress={()=>open(PRIVACY_URL)}><Text style={s.link}>Privacy</Text></Pressable>}

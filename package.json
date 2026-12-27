@@ -22,7 +22,10 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "test": "node --experimental-strip-types --test tests/*.mjs",
+    "typecheck": "tsc --noEmit",
+    "check:release": "node scripts/check-release.mjs"
   },
   "private": true
 }
