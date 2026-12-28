@@ -1,3 +1,4 @@
+import SiteMap from './SiteMap';
 import Activity from './Activity';
 import WeekStory from './WeekStory';
 import { Dashboard, symbols, Landscape, Metric, type Panel } from './Dashboard';
@@ -42,6 +43,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
   const [reviewed, setReviewed] = useState(false);
   const doseLock = useRef(false);
   const [confirmDose, setConfirmDose] = useState(false);
+  const [editPlan, setEditPlan] = useState(false);
   const [site, setSite] = useState<string | null>(null);
   const [allCheckins, setAllCheckins] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -269,6 +271,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
               {supportsSite(profile.form) && (
                 <View style={styles.card}>
                   <Text style={styles.sectionTitle}>Recorded injection site (optional)</Text>
+                  <SiteMap site={site} choose={setSite} disabled={savingDose} doses={doses} />
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {INJECTION_SITES.map((s) => (
                       <Pressable
@@ -547,6 +550,50 @@ export default function Home({ onReset }: { onReset: () => void }) {
         </View>
       )}
 
+      {isYou && (
+        <View style={journal.card}>
+          <Text style={journal.label}>CURRENT PLAN</Text>
+          <Text style={journal.heading}>
+            {profile.brand} · {profile.doseMg} mg
+          </Text>
+          <Text style={journal.body}>
+            {profile.form} · {profile.scheduleDay} · {profile.goal}
+          </Text>
+          <Text style={journal.body}>
+            Changes apply to future entries. Previous records and reminders stay as saved.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={savingDose || confirmDose}
+            onPress={() => {
+              setEditPlan(true);
+              setShowData(true);
+            }}
+          >
+            <Text style={journal.link}>Edit medication &amp; schedule</Text>
+          </Pressable>
+          {doses.length > 0 && (
+            <Text style={journal.label}>RECORDED CHANGES · MOST RECENT FIRST</Text>
+          )}
+          {doses
+            .filter((d, i) => {
+              const prev = doses[i + 1];
+              return (
+                !prev ||
+                prev.brand !== d.brand ||
+                prev.form !== d.form ||
+                prev.doseMg !== d.doseMg ||
+                prev.medication !== d.medication
+              );
+            })
+            .slice(0, 5)
+            .map((d) => (
+              <Text key={d.id} style={journal.body}>
+                {new Date(d.takenAt).toLocaleDateString()} · {d.brand ?? 'Unknown'} · {d.doseMg} mg
+              </Text>
+            ))}
+        </View>
+      )}
       {(isYou || (isToday && !hidden.includes('inventory') && !locked)) && (
         <View style={styles.card}>
           <Text style={styles.eyebrow}>YOUR SUPPLIES</Text>
@@ -640,7 +687,11 @@ export default function Home({ onReset }: { onReset: () => void }) {
           profile={profile}
           doses={doses}
           weights={weights}
-          onClose={() => setShowData(false)}
+          startInPlan={editPlan}
+          onClose={() => {
+            setEditPlan(false);
+            setShowData(false);
+          }}
           onRefresh={refresh}
           onReset={onReset}
         />
