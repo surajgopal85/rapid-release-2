@@ -1,3 +1,4 @@
+import {journal as j,Masthead} from './JournalDesign';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { loadProfile, type Profile } from '../store/profile';
@@ -58,7 +59,7 @@ export default function Archive({
 
   return (
     <ScrollView contentContainerStyle={s.container}>
-      <Text style={s.title}>Your records</Text>
+      <Masthead tag="HISTORY"/><Text style={s.title}>Your records</Text>
       <Text style={s.body}>
         Read, export or delete your records without a subscription. Subscribe to resume tracking and
         editing.
@@ -78,10 +79,10 @@ export default function Archive({
       {profile && (
         <View style={s.card}>
           <Text style={s.heading}>Recorded plan</Text>
-          <Text>
+          <Text style={s.body}>
             {profile.brand} · {profile.medication} · {profile.form}
           </Text>
-          <Text>
+          <Text style={s.body}>
             {profile.doseMg} mg · {profile.scheduleDay} · Starting weight {profile.startWeightLb} lb
           </Text>
         </View>
@@ -89,10 +90,10 @@ export default function Archive({
       <Text style={s.heading}>Medication history ({doses.length})</Text>
       {doses.map((d) => (
         <View key={d.id} style={s.card}>
-          <Text>
+          <Text style={s.body}>
             {d.brand ?? 'Medication unknown'} · {d.doseMg} mg{d.site ? ' · ' + d.site : ''}
           </Text>
-          <Text>{new Date(d.takenAt).toLocaleString()}</Text>
+          <Text style={s.body}>{new Date(d.takenAt).toLocaleString()}</Text>
           {
             <ArchiveAction
               busy={busy}
@@ -109,7 +110,7 @@ export default function Archive({
       <Text style={s.heading}>Weight history ({weights.length})</Text>
       {weights.map((w) => (
         <View key={w.id} style={s.card}>
-          <Text>
+          <Text style={s.body}>
             {w.weightLb} lb · {new Date(w.loggedAt).toLocaleString()}
           </Text>
           {
@@ -128,11 +129,14 @@ export default function Archive({
       <Text style={s.heading}>Check-ins ({checkins.length})</Text>
       {checkins.map((c) => (
         <View key={c.day} style={s.card}>
-          <Text>
+          <Text style={s.body}>
             {c.day} · Appetite {c.appetite ?? '—'} · Energy {c.energy ?? '—'}
           </Text>
-          <Text>{c.symptoms.join(', ') || 'No symptoms recorded'}</Text>
-          {!!c.notes && <Text>{c.notes}</Text>}
+          <Text style={s.body}>{c.symptoms.join(', ') || 'No symptoms recorded'}</Text>
+          {c.waterMl!=null&&<Text style={s.body}>Water · {c.waterMl} mL</Text>}
+          {c.proteinG!=null&&<Text style={s.body}>Protein · {c.proteinG} g</Text>}
+          {c.waistCm!=null&&<Text style={s.body}>Waist · {c.waistCm} cm</Text>}
+          {!!c.notes && <Text style={s.body}>{c.notes}</Text>}
           {
             <ArchiveAction
               busy={busy}
@@ -149,10 +153,10 @@ export default function Archive({
       <Text style={s.heading}>Inventory ({inventory.length})</Text>
       {inventory.map((item) => (
         <View key={item.id} style={s.card}>
-          <Text>
+          <Text style={s.body}>
             {item.name} · {item.quantity} {item.unit.toLowerCase()}
           </Text>
-          <Text>Updated {new Date(item.updatedAt).toLocaleString()}</Text>
+          <Text style={s.body}>Updated {new Date(item.updatedAt).toLocaleString()}</Text>
           {
             <ArchiveAction
               busy={busy}
@@ -214,19 +218,8 @@ export default function Archive({
   );
 }
 const s = StyleSheet.create({
-  container: {
-    padding: 24,
-    paddingTop: 64,
-    paddingBottom: 48,
-    gap: 15,
-    backgroundColor: '#F5F6F0',
-    flexGrow: 1,
-  },
-  title: { fontSize: 32, fontWeight: '700', color: '#173D32' },
-  heading: { fontSize: 19, fontWeight: '700', color: '#173D32' },
-  body: { color: '#53645C', lineHeight: 20 },
-  card: { padding: 14, gap: 7, borderRadius: 16, backgroundColor: 'white' },
-  link: { color: '#176B55', fontWeight: '700', paddingVertical: 8 },
+  container:j.page, title:j.title, heading:j.heading, body:j.body, card:j.card,
+  link:{...j.link,paddingVertical:12,minHeight:44},
   notice: { color: '#A12822' },
 });
 

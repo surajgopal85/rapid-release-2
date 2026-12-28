@@ -100,7 +100,7 @@ test('legacy dose keeps its unknown identity through migration and edit', async 
   sql.prepare('INSERT INTO doses VALUES(1,1,?)').run(takenAt);
   const { loadDoses, updateDose } = store('doses');
   const [row] = await loadDoses();
-  assert.equal(sql.prepare('PRAGMA user_version').get().user_version, 4);
+  assert.equal(sql.prepare('PRAGMA user_version').get().user_version, 5);
   for (const field of ['medication', 'brand', 'form', 'site']) assert.equal(row[field], null);
   await updateDose(1, { ...row, doseMg: 2 });
   assert.equal((await loadDoses())[0].doseMg, 2);
@@ -148,7 +148,7 @@ test('export all record types, clean up on share failure, roll back interrupted 
     appetite: 3,
     energy: null,
     symptoms: [],
-    notes: '=example',
+    notes: '=example', waterMl:1250,proteinG:85,waistCm:92.5,
   });
   await store('organization').saveInventory({ name: 'Sample', unit: 'Pens', quantity: 2 });
   await store('organization').saveHiddenSections(['weight']);
@@ -156,7 +156,8 @@ test('export all record types, clean up on share failure, roll back interrupted 
   assert.equal(files.size, 0);
   const lines = shared[0].trim().split('\r\n');
   assert.equal(lines.length, 6);
-  for (const line of lines) assert.equal(line.split(',').length, 19);
+  for (const line of lines) assert.equal(line.split(',').length, 22);
+  assert.match(shared[0],/"1250","85","92[.]5"/);
   assert.ok(shared[0].includes("'=example"));
   Object.freeze(shared);
   await assert.rejects(data.exportHistory(), TypeError);
@@ -171,4 +172,34 @@ test('export all record types, clean up on share failure, roll back interrupted 
   sql.exec('DROP TRIGGER stop');
   await data.deleteLocalData();
   assert.deepEqual(counts(), [0, 0, 0, 0, 0, 0]);
+});
+
+test('duplicate weigh-ins are rejected atomically and typos cannot be saved',async()=>{
+ const {store}=journal();
+ const w=store('weights');
+ const at='2025-01-01T12:00:00.000Z';
+ const results=await Promise.allSettled([w.logWeight(200,at),w.logWeight(200,at)]);
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+ await assert.rejects(w.logWeight(200,'2025-01-01T12:00:35.000Z'),/Duplicate/);
+ await assert.rejects(w.logWeight(233233,at),/Invalid/);
+ await assert.rejects(w.updateWeight(1,233233,at),/Invalid/);
+ await w.logWeight(200,'2025-01-01T12:02:00.000Z');
+ assert.equal((await w.loadWeights()).length,2);
+});
+
+test('version 4 check-ins retain notes and distinguish zero from unrecorded totals',async()=>{
+ const {sql,store}=journal();
+ sql.exec(`CREATE TABLE checkins(day TEXT PRIMARY KEY,recordedAt TEXT,appetite INTEGER,energy INTEGER,symptoms TEXT,notes TEXT);
+ INSERT INTO checkins VALUES ('2025-01-01','2025-01-01T18:00:00.000Z',null,3,'[]','old'); PRAGMA user_version=4;`);
+ const checks=store('checkins');
+ const [old]=await checks.loadCheckIns();
+ assert.equal(old.notes,'old');
+ assert.equal(old.waterMl,null);
+ await checks.saveCheckIn({...old,waterMl:0,waistCm:90.5,proteinG:55});
+ const [updated]=await checks.loadCheckIns();
+ assert.equal(updated.waterMl,0);
+ assert.equal(updated.waistCm,90.5);
+ await assert.rejects(checks.saveCheckIn({...old,proteinG:-1}));
+ await checks.deleteCheckIn(old.day);
+ assert.deepEqual(await checks.loadCheckIns(),[]);
 });
