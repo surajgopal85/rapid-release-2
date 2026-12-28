@@ -1,3 +1,4 @@
+import JournalReview from './JournalReview';
 import SiteMap from './SiteMap';
 import Activity from './Activity';
 import WeekStory from './WeekStory';
@@ -45,7 +46,6 @@ export default function Home({ onReset }: { onReset: () => void }) {
   const [confirmDose, setConfirmDose] = useState(false);
   const [editPlan, setEditPlan] = useState(false);
   const [site, setSite] = useState<string | null>(null);
-  const [allCheckins, setAllCheckins] = useState(false);
   const [saved, setSaved] = useState(false);
   const [savingDose, setSavingDose] = useState(false);
   const [error, setError] = useState('');
@@ -412,6 +412,14 @@ export default function Home({ onReset }: { onReset: () => void }) {
         </>
       )}
       {isHistory && (
+        <JournalReview
+          entries={checkins}
+          weights={weights}
+          maintain={profile.goal === 'Maintain weight'}
+          edit={(entry) => setCheckin({ entry })}
+        />
+      )}
+      {isHistory && (
         <>
           {doses.length > 0 && (
             <View style={journal.card}>
@@ -487,30 +495,6 @@ export default function Home({ onReset }: { onReset: () => void }) {
               {today ? 'Edit today’s check-in' : 'Start check-in'}
             </Text>
           </Pressable>
-
-          {isHistory && (
-            <>
-              {checkins.length > (today ? 8 : 7) && (
-                <Pressable onPress={() => setAllCheckins((v) => !v)}>
-                  <Text style={styles.link}>
-                    {allCheckins ? 'Show recent check-ins' : 'Show all check-ins'}
-                  </Text>
-                </Pressable>
-              )}
-              {checkins
-                .filter((c) => c.day !== localDay())
-                .slice(0, allCheckins ? undefined : 7)
-                .map((c) => (
-                  <Pressable
-                    key={c.day}
-                    onPress={() => setCheckin({ entry: c })}
-                    disabled={savingDose || confirmDose || showWeightEntry}
-                  >
-                    <Text style={styles.row}>{c.day} · Review or edit</Text>
-                  </Pressable>
-                ))}
-            </>
-          )}
         </View>
       )}
 

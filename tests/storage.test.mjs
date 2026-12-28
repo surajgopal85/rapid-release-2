@@ -36,6 +36,7 @@ function journal() {
     },
   };
   const native = {
+    '../lib/nativeJournal': {nativeJournal:null},
     'expo-sqlite': { openDatabaseAsync: async () => db },
     'react-native': { Platform: { OS: 'ios' } },
     '../lib/reminders': { cancelJournalReminder: async () => {} },
