@@ -2,7 +2,7 @@ import { Masthead, journal, ink } from './JournalDesign';
 import { useRef, useState } from 'react';
 import { ScrollView, View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
 import { saveProfile } from '../store/profile';
-import { parsePositiveDecimal } from '../lib/validation';
+import { parsePositiveDecimal, parseWeight } from '../lib/validation';
 
 import { MEDICATIONS as MEDS, FORMS, BRANDS, DAYS, GOALS } from '../lib/records';
 
@@ -46,7 +46,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
     const finish = async () => {
       if (savingRef.current) return;
       const doseMg = parsePositiveDecimal(dose);
-      const startWeightLb = parsePositiveDecimal(weight);
+      const startWeightLb = parseWeight(weight);
       if (doseMg === null || startWeightLb === null) {
         setError('Please check your dose and starting weight.');
         setStep(doseMg === null ? 3 : 4);
@@ -196,8 +196,8 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
           <Pressable
             style={styles.button}
             onPress={() => {
-              if (parsePositiveDecimal(weight) === null) {
-                setError('Enter a valid positive weight in lb.');
+              if (parseWeight(weight) === null) {
+                setError('Enter a weight above zero and up to 2,000 lb.');
                 return;
               }
               setError('');
