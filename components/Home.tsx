@@ -1,6 +1,7 @@
-import { Masthead, Horizon, journal, ink } from './JournalDesign';
+import { Dashboard, Landscape, Metric, type Panel } from './Dashboard';
+import { journal, ink } from './JournalDesign';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView, Linking } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Linking } from 'react-native';
 import { loadProfile, type Profile } from '../store/profile';
 import { loadDoses, logDose, type Dose } from '../store/doses';
 import { loadWeights, logWeight, type WeightEntry as WeightRow } from '../store/weights';
@@ -20,6 +21,7 @@ import { loadInventory, loadHiddenSections } from '../store/organization';
 import type { InventoryItem, Section } from '../lib/organization';
 
 export default function Home({ onReset }: { onReset: () => void }) {
+ const [tab,setTab]=useState<Panel>('Today');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [doses, setDoses] = useState<Dose[]>([]);
   const [weights, setWeights] = useState<WeightRow[]>([]);
@@ -128,41 +130,22 @@ export default function Home({ onReset }: { onReset: () => void }) {
   const today = checkins.find((c) => c.day === localDay());
   const review = weeklyReview(weights, doses, checkins);
   const last = doses[0];
-  return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <Masthead tag="JOURNAL" />
-      <View style={{ gap: 4 }}>
-        <Text accessibilityRole="header" style={journal.title}>
-          Today
-        </Text>
-        <Text style={journal.body}>
-          {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
-        </Text>
-      </View>
-      <View style={journal.hero}>
-        <View style={styles.hero}>
-          <Text style={styles.heroLabel}>RECORDED PLAN</Text>
-          <Text style={styles.heroTitle}>{profile.brand}</Text>
-          <Text style={styles.heroLabel}>
-            {profile.doseMg} mg · {profile.form === 'Daily pill' ? 'Daily' : profile.scheduleDay}
-          </Text>
-          <Text style={styles.heroLabel}>
-            {last
-              ? 'Last entry · ' +
-                (last.brand ?? 'Medication unknown') +
-                ' · ' +
-                last.doseMg +
-                ' mg · ' +
-                new Date(last.takenAt).toLocaleString()
-              : 'No doses logged yet'}
-          </Text>
-        </View>
 
-        <Horizon />
-      </View>
-      {/* Production release requires independent clinical and policy review. */}
-      {__DEV__ && <LevelCurve profile={profile} />}
-
+ const isToday=tab==='Today';
+ const isLog=tab==='Log';
+ const isHistory=tab==='Journal';
+ const isProgress=tab==='Progress';
+ const isYou=tab==='You';
+ const locked=savingDose||confirmDose;
+ const lastSite=doses.find(d=>d.site && d.brand===profile.brand && d.form===profile.form && d.medication===profile.medication);
+ return (<Dashboard panel={tab} select={setTab} locked={locked||showData||showWeightEntry||!!checkin||!!organization}>
+ {isToday&& !confirmDose&&<Landscape label="RECORDED PLAN" title={profile.brand}
+ detail={profile.doseMg+' mg · '+(profile.form==='Daily pill'?'Daily':profile.scheduleDay)}>
+ <Text style={{color:'#FFF1DB',fontSize:14,lineHeight:20}}>{last?'Last log · '+(last.brand??'Medication unknown')+' · '+last.doseMg+' mg · '+new Date(last.takenAt).toLocaleString():'No doses logged yet'}</Text>
+ {supportsSite(profile.form)&&lastSite&&<Text style={{color:'white'}}>Last recorded site · {lastSite.site}</Text>}
+ </Landscape>}
+ {isLog&&<Text style={journal.body}>{profile.brand} · {profile.doseMg} mg · Record only a dose you already took.</Text>}
+ {(isToday||isLog)&&<>
       {confirmDose ? (
         <View style={{ gap: 8 }}>
           <Text style={styles.body}>
@@ -249,6 +232,8 @@ export default function Home({ onReset }: { onReset: () => void }) {
           <Text style={styles.buttonText}>Log dose · {profile.doseMg} mg</Text>
         </Pressable>
       )}
+
+ </>}
       {!!error && <Text style={styles.error}>{error}</Text>}
 
       {needsReload && (
@@ -275,6 +260,16 @@ export default function Home({ onReset }: { onReset: () => void }) {
           <Text style={styles.buttonText}>Refresh dose history</Text>
         </Pressable>
       )}
+
+ {isToday&&!locked&&<View style={journal.row}>
+ {!hidden.includes('weight')&&<Metric label="LATEST WEIGHT" value={weights.length?weights[0].weightLb+' lb':'Log weight'} open={()=>weights.length?setTab('Progress'):setShowWeightEntry(true)}/>}
+ <Metric label="DOSE LOGS" value={String(doses.length)} open={()=>setTab('Journal')}/>
+ </View>}
+ {isLog&&!locked&&<>
+ <Pressable accessibilityRole="button" style={journal.card} onPress={()=>setShowWeightEntry(true)}><Text style={journal.heading}>Log weight</Text><Text style={journal.body}>{weights.length?'Last entry · '+weights[0].weightLb+' lb':'Record your first weigh-in'}</Text></Pressable>
+ <Pressable accessibilityRole="button" style={journal.card} onPress={()=>setShowData(true)}><Text style={journal.heading}>Add a past entry</Text><Text style={journal.body}>Choose a dose or weight and enter its original date and time.</Text></Pressable>
+ </>}
+ {isHistory&&<>
       {doses.length > 0 && (
         <View style={journal.card}>
           <Text style={journal.label}>RECENT DOSES · {doses.length} TOTAL</Text>
@@ -295,8 +290,11 @@ export default function Home({ onReset }: { onReset: () => void }) {
         </View>
       )}
 
-      {!hidden.includes('weight') && (
-        <>
+ {!doses.length&&<Text style={journal.body}>No doses recorded yet.</Text>}
+ </>}
+ {isProgress&&<>
+      {/* Production release requires independent clinical and policy review. */}
+      {__DEV__ && <LevelCurve profile={profile} />}
           <ProgressCard weights={weights} startWeight={profile.startWeightLb} />
           <Pressable
             style={styles.button}
@@ -310,9 +308,9 @@ export default function Home({ onReset }: { onReset: () => void }) {
               {w.weightLb} lb — {new Date(w.loggedAt).toLocaleDateString()}
             </Text>
           ))}
-        </>
-      )}
-      {!hidden.includes('checkin') && (
+
+ </>}
+ {(isHistory||isLog||(isToday&&!hidden.includes('checkin')))&&!locked&&(
         <View style={styles.card}>
           <Text style={styles.eyebrow}>DAILY CHECK-IN</Text>
           <Text style={styles.sectionTitle}>{today ? 'Check-in recorded' : 'How are you feeling?'}</Text>
@@ -324,7 +322,9 @@ export default function Home({ onReset }: { onReset: () => void }) {
           >
             <Text style={styles.buttonText}>{today ? 'Edit today’s check-in' : 'Start check-in'}</Text>
           </Pressable>
-          {checkins.length > 8 && (
+
+ {isHistory&&<>
+          {checkins.length > (today ? 8 : 7) && (
             <Pressable onPress={() => setAllCheckins((v) => !v)}>
               <Text style={styles.link}>
                 {allCheckins ? 'Show recent check-ins' : 'Show all check-ins'}
@@ -343,9 +343,12 @@ export default function Home({ onReset }: { onReset: () => void }) {
                 <Text style={styles.row}>{c.day} · Review or edit</Text>
               </Pressable>
             ))}
+
+ </>}
         </View>
       )}
-      {!hidden.includes('review') && (
+
+ {(isProgress||(isToday&&!hidden.includes('review')&&!locked))&&(
         <View style={styles.card}>
           <Text style={styles.eyebrow}>WEEKLY REVIEW</Text>
           <Text style={styles.sectionTitle}>Your week in perspective</Text>
@@ -381,7 +384,8 @@ export default function Home({ onReset }: { onReset: () => void }) {
           )}
         </View>
       )}
-      {!hidden.includes('inventory') && (
+
+ {(isYou||(isToday&&!hidden.includes('inventory')&&!locked))&&(
         <View style={styles.card}>
           <Text style={styles.eyebrow}>YOUR SUPPLIES</Text>
           <Text style={styles.sectionTitle}>Medication inventory</Text>
@@ -401,7 +405,9 @@ export default function Home({ onReset }: { onReset: () => void }) {
           </Pressable>
         </View>
       )}
-      {!hidden.includes('reminder') && <ReminderCard />}
+
+ {(isYou||(isToday&&!hidden.includes('reminder')&&!locked))&&<ReminderCard/>}
+ {(isYou||isHistory)&&<>
       <View style={styles.card}>
         <Text style={styles.eyebrow}>APPOINTMENT READY</Text>
         <Text style={styles.sectionTitle}>Bring your journal along</Text>
@@ -414,56 +420,21 @@ export default function Home({ onReset }: { onReset: () => void }) {
         </Pressable>
       </View>
       <Pressable
-        disabled={savingDose || confirmDose || showWeightEntry}
-        onPress={() => setOrganization('preferences')}
-      >
-        <Text style={styles.link}>Customize dashboard</Text>
-      </Pressable>
-      {organization && (
-        <OrganizationSheet
-          mode={organization}
-          items={inventory}
-          hidden={hidden}
-          onClose={() => setOrganization(null)}
-          onRefresh={refresh}
-        />
-      )}
-      {hidden.includes('inventory') && (
-        <Pressable
-          disabled={savingDose || confirmDose || showWeightEntry}
-          onPress={() => setOrganization('inventory')}
-        >
-          <Text style={styles.link}>Manage inventory</Text>
-        </Pressable>
-      )}
-      {hidden.includes('checkin') && (
-        <Pressable
-          disabled={savingDose || confirmDose || showWeightEntry}
-          onPress={() => setOrganization('preferences')}
-        >
-          <Text style={styles.link}>Show check-in history in dashboard settings</Text>
-        </Pressable>
-      )}
-      {checkin && (
-        <CheckInSheet entry={checkin.entry} onClose={() => setCheckin(null)} onRefresh={refresh} />
-      )}
-      <Pressable
         style={styles.button}
         disabled={savingDose || confirmDose || showWeightEntry}
         onPress={() => setShowData(true)}
       >
         <Text style={styles.buttonText}>History &amp; settings</Text>
       </Pressable>
-      {showData && (
-        <DataManager
-          profile={profile}
-          doses={doses}
-          weights={weights}
-          onClose={() => setShowData(false)}
-          onRefresh={refresh}
-          onReset={onReset}
-        />
-      )}
+
+ </>}
+ {isYou&&<>
+      <Pressable
+        disabled={savingDose || confirmDose || showWeightEntry}
+        onPress={() => setOrganization('preferences')}
+      >
+        <Text style={styles.link}>Customize dashboard</Text>
+      </Pressable>
       <View style={styles.card}>
         <Text style={styles.eyebrow}>ACCOUNT & SUPPORT</Text>
         {[
@@ -484,6 +455,30 @@ export default function Home({ onReset }: { onReset: () => void }) {
             </Pressable>
           ))}
       </View>
+
+ </>}
+      {organization && (
+        <OrganizationSheet
+          mode={organization}
+          items={inventory}
+          hidden={hidden}
+          onClose={() => setOrganization(null)}
+          onRefresh={refresh}
+        />
+      )}
+      {checkin && (
+        <CheckInSheet entry={checkin.entry} onClose={() => setCheckin(null)} onRefresh={refresh} />
+      )}
+      {showData && (
+        <DataManager
+          profile={profile}
+          doses={doses}
+          weights={weights}
+          onClose={() => setShowData(false)}
+          onRefresh={refresh}
+          onReset={onReset}
+        />
+      )}
       <WeightEntrySheet
         visible={showWeightEntry}
         onClose={() => setShowWeightEntry(false)}
@@ -497,16 +492,14 @@ export default function Home({ onReset }: { onReset: () => void }) {
           }
         }}
       />
-    </ScrollView>
+
+ </Dashboard>
   );
 }
 
 const styles = StyleSheet.create({
   container: journal.page,
   eyebrow: journal.label,
-  hero: { padding: 22, paddingBottom: 0, gap: 9 },
-  heroTitle: { color: '#FFFFFF', fontSize: 30, fontWeight: '700' },
-  heroLabel: { color: '#D0E6D9', fontSize: 13 },
   card: journal.card,
   sectionTitle: journal.heading,
   link: { color: '#176B55', fontWeight: '700', paddingVertical: 8 },
@@ -517,3 +510,4 @@ const styles = StyleSheet.create({
   button: journal.primary,
   buttonText: { color: '#fff', textAlign: 'center', fontWeight: '700', fontSize: 16 },
 });
+

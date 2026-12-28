@@ -1,14 +1,14 @@
+import { Dashboard, Landscape, Metric, type Panel } from './Dashboard';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ProgressCard from './ProgressCard';
-import { Horizon, Masthead, journal as s, ink, pine } from './JournalDesign';
+import { journal as s, ink, pine } from './JournalDesign';
 
 const sample = [185, 183.6, 184, 182.7].map((weightLb, i) => ({
   id: i + 1,
   weightLb,
   loggedAt: new Date(2026, 9, 1 + i * 7, 12).toISOString(),
 }));
-const tabs = ['Today', 'Progress', 'Journal'] as const;
 export default function Preview({
   onSubscribe,
   onArchive,
@@ -16,55 +16,34 @@ export default function Preview({
   onSubscribe: () => void;
   onArchive?: () => void;
 }) {
-  const [tab, setTab] = useState<(typeof tabs)[number]>('Today');
+  const [tab, setTab] = useState<Panel>('Today');
   const [logged, setLogged] = useState(false);
+  const [weighed,setWeighed]=useState(false);
   const [energy, setEnergy] = useState('');
+  const weights=weighed?[...sample,{id:5,weightLb:183.1,loggedAt:new Date(2026,9,22,18).toISOString()}]:sample;
   const history = [
     ...(logged ? ['Medication logged'] : []),
     ...(energy ? ['Energy · ' + energy] : []),
+    ...(weighed?['Weight · 183.1 lb']:[]),
     'Weight · 182.7 lb',
   ];
   return (
-    <ScrollView contentContainerStyle={s.page}>
-      <Masthead tag="SAMPLE" />
-      <View style={{ gap: 5 }}>
-        <Text accessibilityRole="header" style={s.title}>
-          Try the journal
-        </Text>
-        <Text style={s.body}>Explore fictional entries. Nothing here is saved to your records.</Text>
-      </View>
-      <View style={p.tabs}>
-        {tabs.map((t) => (
-          <Pressable
-            key={t}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: t === tab }}
-            onPress={() => setTab(t)}
-            style={[p.choice, t === tab && p.selected]}
-          >
-            <Text style={[p.text, t === tab && { color: 'white' }]}>{t}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {tab === 'Today' && (
-        <>
-          <View style={s.hero}>
-            <View style={{ padding: 21, paddingBottom: 0, gap: 13 }}>
-              <Text style={[s.label, { color: '#C4E4D2' }]}>MEDICATION / OCT 22</Text>
-              <Text
-                accessibilityLiveRegion="polite"
-                style={[s.heading, { color: 'white', fontSize: 28 }]}
-              >
-                {logged ? 'Sample dose logged' : 'Your daily record'}
-              </Text>
-              <Pressable accessibilityRole="button" onPress={() => setLogged(!logged)} style={p.light}>
-                <Text style={{ color: ink, fontWeight: '700', fontSize: 16 }}>
-                  {logged ? 'Undo sample log' : 'Log a sample dose'}
-                </Text>
-              </Pressable>
-            </View>
-            <Horizon />
-          </View>
+
+ <Dashboard panel={tab} select={setTab} sample>
+ {tab==='Today'&&<>
+ <Landscape label="MEDICATION  /  OCT 22" title={logged?'Sample dose logged':'Your weekly log'} detail={logged?'Oct 22 · Sample entry saved for this demo':'Last sample entry · Oct 19'}>
+ <Pressable accessibilityRole="button" onPress={()=>setLogged(!logged)} style={p.light}>
+ <Text style={{color:ink,fontWeight:'700',fontSize:16}}>{logged?'Undo sample log':'Log a sample dose'}</Text>
+ </Pressable>
+ </Landscape>
+ <View style={s.row}>
+ <Metric label="WEIGHT" value={weighed?"183.1 lb":"182.7 lb"} open={()=>setTab('Progress')}/>
+ <Metric label="DOSE LOGS" value={logged?'2':'1'} open={()=>setTab('Journal')}/>
+ </View></>}
+ {tab==='Log'&&<Pressable accessibilityRole="button" onPress={()=>setLogged(!logged)} style={s.card}>
+ <Text style={s.heading}>{logged?'Undo sample log':'Log a sample dose'}</Text><Text style={s.body}>Oct 22 · {logged?'Logged':'Sample medication'}</Text></Pressable>}
+ {tab==='Log'&&<Pressable accessibilityRole="button" onPress={()=>setWeighed(!weighed)} style={s.card}><Text style={s.heading}>{weighed?'Undo sample weight':'Log a sample weight'}</Text><Text style={s.body}>Oct 22 · 183.1 lb</Text></Pressable>}
+ {(tab==='Today'||tab==='Log')&&(<>
           <View style={s.card}>
             <Text style={s.label}>DAILY CHECK-IN</Text>
             <Text style={s.heading}>How’s your energy?</Text>
@@ -81,7 +60,7 @@ export default function Preview({
                 </Pressable>
               ))}
             </View>
-            {(!!energy || logged) && (
+            {(!!energy || logged || weighed) && (
               <Pressable accessibilityRole="button" onPress={() => setTab('Journal')} style={p.link}>
                 <Text style={s.link}>See sample history →</Text>
               </Pressable>
@@ -91,7 +70,7 @@ export default function Preview({
       )}
       {tab === 'Progress' && (
         <>
-          <ProgressCard weights={sample} startWeight={185} />
+          <ProgressCard weights={weights} startWeight={185} />
           <Text style={s.body}>These fictional weights don’t represent expected results.</Text>
         </>
       )}
@@ -119,6 +98,10 @@ export default function Preview({
           ))}
         </View>
       )}
+
+ {tab==='You'&&<View style={s.card}><Text style={s.heading}>Your personal journal</Text>
+ <Text style={s.body}>With a subscription you can record your own doses, weight and check-ins, customize Today and prepare appointment summaries.</Text>
+ <Pressable style={p.link} accessibilityRole="button" onPress={()=>{setLogged(false);setWeighed(false);setEnergy('');setTab('Today')}}><Text style={s.link}>Reset sample journal</Text></Pressable></View>}
       <Pressable accessibilityRole="button" onPress={onSubscribe} style={s.primary}>
         <Text style={s.white}>See subscription plans</Text>
       </Pressable>
@@ -127,18 +110,11 @@ export default function Preview({
           <Text style={s.link}>View my existing records</Text>
         </Pressable>
       )}
-    </ScrollView>
+
+ </Dashboard>
   );
 }
 const p = StyleSheet.create({
-  tabs: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
-    borderRadius: 18,
-    backgroundColor: '#E5EBE2',
-    padding: 4,
-  },
   choice: {
     flexGrow: 1,
     flexBasis: 76,
@@ -166,3 +142,4 @@ const p = StyleSheet.create({
   },
   link: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
 });
+
