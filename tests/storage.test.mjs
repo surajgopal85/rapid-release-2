@@ -100,7 +100,7 @@ test('legacy dose keeps its unknown identity through migration and edit', async 
   sql.prepare('INSERT INTO doses VALUES(1,1,?)').run(takenAt);
   const { loadDoses, updateDose } = store('doses');
   const [row] = await loadDoses();
-  assert.equal(sql.prepare('PRAGMA user_version').get().user_version, 5);
+  assert.equal(sql.prepare('PRAGMA user_version').get().user_version, 6);
   for (const field of ['medication', 'brand', 'form', 'site']) assert.equal(row[field], null);
   await updateDose(1, { ...row, doseMg: 2 });
   assert.equal((await loadDoses())[0].doseMg, 2);
@@ -156,7 +156,7 @@ test('export all record types, clean up on share failure, roll back interrupted 
   assert.equal(files.size, 0);
   const lines = shared[0].trim().split('\r\n');
   assert.equal(lines.length, 6);
-  for (const line of lines) assert.equal(line.split(',').length, 22);
+  for (const line of lines) assert.equal(line.split(',').length, 26);
   assert.match(shared[0],/"1250","85","92[.]5"/);
   assert.ok(shared[0].includes("'=example"));
   Object.freeze(shared);
@@ -202,4 +202,16 @@ test('version 4 check-ins retain notes and distinguish zero from unrecorded tota
  await assert.rejects(checks.saveCheckIn({...old,proteinG:-1}));
  await checks.deleteCheckIn(old.day);
  assert.deepEqual(await checks.loadCheckIns(),[]);
+});
+
+test('nutrition-only days survive edits, and scores and hours are bounded',async()=>{
+ const {store}=journal(), c=store('checkins');
+ const entry={day:'2025-01-01',recordedAt:takenAt,appetite:null,energy:null,notes:'',symptoms:[],fiberG:0};
+ await c.saveCheckIn(entry);
+ const [first]=await c.loadCheckIns();
+ assert.equal(first.fiberG,0);assert.equal(first.calories,null);
+ await c.saveCheckIn({...first,calories:1200,sleepHours:7.5,mood:4});
+ for(const invalid of [{sleepHours:25},{mood:0},{mood:1.2},{fiberG:-1},{calories:Infinity}])await assert.rejects(c.saveCheckIn({...entry,...invalid}));
+ const [last]=await c.loadCheckIns();
+ assert.equal(last.mood,4);assert.equal(last.sleepHours,7.5);assert.equal(last.calories,1200);
 });

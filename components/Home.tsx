@@ -462,14 +462,16 @@ export default function Home({ onReset }: { onReset: () => void }) {
           <Text style={styles.sectionTitle}>
             {today ? 'Check-in recorded' : 'How are you feeling?'}
           </Text>
-          <Text style={styles.body}>
-            Appetite, energy, symptoms, water, protein, waist and notes.
-          </Text>
+          <Text style={styles.body}>Water, nutrition, sleep, mood, symptoms and notes.</Text>
           {today && (
             <Text style={styles.body}>
               {[
                 today.waterMl != null && today.waterMl + ' mL water',
                 today.proteinG != null && today.proteinG + ' g protein',
+                today.fiberG != null && today.fiberG + ' g fiber',
+                today.calories != null && today.calories + ' kcal',
+                today.sleepHours != null && today.sleepHours + ' h sleep',
+                today.mood != null && 'Mood ' + today.mood + '/5',
                 today.waistCm != null && today.waistCm + ' cm waist',
               ]
                 .filter(Boolean)
