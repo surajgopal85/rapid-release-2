@@ -32,7 +32,7 @@ export function localDay(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
 }
-export async function saveCheckIn(entry: CheckIn) {
+export function validateCheckIn(entry: CheckIn) {
   assertRecordedTime(entry.recordedAt);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.day)) throw new Error('Invalid date');
   for (const score of [entry.appetite, entry.energy, entry.mood ?? null]) {
@@ -64,6 +64,10 @@ export async function saveCheckIn(entry: CheckIn) {
     !entry.notes.trim()
   )
     throw new Error('Empty check-in');
+  return extras;
+}
+export async function saveCheckIn(entry: CheckIn) {
+  const extras = validateCheckIn(entry);
   await (
     await getDb()
   ).runAsync(

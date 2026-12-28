@@ -1,3 +1,4 @@
+import {removeBackup} from './backup';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
@@ -49,6 +50,7 @@ export async function deleteLocalData() {
   // A failed cache cleanup must not be reported as a successful full reset.
   await removeExportFile();
   await removeReportFile();
+  await removeBackup();
   await cancelJournalReminder();
   const db = await getDb();
   // UI serializes mutations. All stores use this one handle.

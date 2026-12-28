@@ -1,3 +1,5 @@
+import DeviceTools from './DeviceTools';
+import { nativeJournal } from '../lib/nativeJournal';
 import JournalReview from './JournalReview';
 import SiteMap from './SiteMap';
 import Activity from './Activity';
@@ -26,6 +28,20 @@ import type { InventoryItem, Section } from '../lib/organization';
 
 export default function Home({ onReset }: { onReset: () => void }) {
   const [tab, setTab] = useState<Panel>('Today');
+  useEffect(() => {
+    const open = (url: string | null | undefined) => {
+      if (url === 'glp1journal://journal') setTab('Journal');
+      if (url === 'glp1journal://log') setTab('Log');
+      if (url === 'glp1journal://progress') setTab('Progress');
+    };
+    void Linking.getInitialURL()
+      .then(open)
+      .catch(() => {});
+    const subscription = Linking.addEventListener('url', (e) => {
+      if (!doseLock.current && !confirming.current) open(e.url);
+    });
+    return () => subscription.remove();
+  }, []);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [doses, setDoses] = useState<Dose[]>([]);
   const [weights, setWeights] = useState<WeightRow[]>([]);
@@ -44,6 +60,8 @@ export default function Home({ onReset }: { onReset: () => void }) {
   const [reviewed, setReviewed] = useState(false);
   const doseLock = useRef(false);
   const [confirmDose, setConfirmDose] = useState(false);
+  const confirming = useRef(false);
+  confirming.current = confirmDose;
   const [editPlan, setEditPlan] = useState(false);
   const [site, setSite] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -123,6 +141,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
         await refresh();
         setTab('Today');
         setSaved(true);
+        void nativeJournal?.feedback().catch(() => {});
       } catch {
         setNeedsReload(true);
         setError('Dose saved. Refresh history before logging again.');
@@ -536,6 +555,12 @@ export default function Home({ onReset }: { onReset: () => void }) {
         </View>
       )}
 
+      {isYou && (
+        <DeviceTools
+          refresh={refresh}
+          empty={!weights.length && !doses.length && !checkins.length && !inventory.length}
+        />
+      )}
       {isYou && (
         <View style={journal.card}>
           <Text style={journal.label}>CURRENT PLAN</Text>
