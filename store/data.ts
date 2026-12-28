@@ -26,15 +26,15 @@ export async function exportHistory() {
   const checkins = await loadCheckIns();
   const inventory = await loadInventory();
   const rows: (string | number | null)[][] = [
-    ['record_type','id','timestamp_utc','medication','form','brand','dose_mg','weight_lb','schedule_day','goal','local_day','appetite_1_to_5','energy_1_to_5','symptoms','notes','injection_site','inventory_name','inventory_quantity','inventory_unit'],
+    ['record_type','id','timestamp_utc','medication','form','brand','dose_mg','weight_lb','schedule_day','goal','local_day','appetite_1_to_5','energy_1_to_5','symptoms','notes','injection_site','inventory_name','inventory_quantity','inventory_unit','water_ml','protein_g','waist_cm'],
   ];
   if (profile) rows.push(['current_profile',1,'',profile.medication,profile.form,profile.brand,profile.doseMg,profile.startWeightLb,profile.scheduleDay,profile.goal]);
   for (const d of doses) rows.push(['dose',d.id,d.takenAt,d.medication,d.form,d.brand,d.doseMg,null,null,null,null,null,null,null,null,d.site]);
   for (const w of weights) rows.push(['weight',w.id,w.loggedAt,null,null,null,null,w.weightLb,null,null]);
   for (const row of rows.slice(1)) while (row.length < 16) row.push(null);
-  for (const c of checkins) rows.push(['checkin',null,c.recordedAt,null,null,null,null,null,null,null,c.day,c.appetite,c.energy,c.symptoms.join('; '),c.notes,null]);
+  for (const c of checkins) rows.push(['checkin',null,c.recordedAt,null,null,null,null,null,null,null,c.day,c.appetite,c.energy,c.symptoms.join('; '),c.notes,null,null,null,null,c.waterMl??null,c.proteinG??null,c.waistCm??null]);
   for (const item of inventory) rows.push(['inventory',item.id,item.updatedAt,null,null,null,null,null,null,null,null,null,null,null,null,null,item.name,item.quantity,item.unit]);
-  for (const row of rows.slice(1)) while (row.length < 19) row.push(null);
+  for (const row of rows.slice(1)) while (row.length < rows[0].length) row.push(null);
   const file = exportFile();
   try {
     file.create();

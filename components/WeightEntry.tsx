@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Modal, View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 
-import { parsePositiveDecimal } from '../lib/validation';
+import { parseWeight } from '../lib/validation';
 
 export default function WeightEntry({
   visible,
@@ -25,9 +25,9 @@ export default function WeightEntry({
   };
   const save = async () => {
     if (lock.current) return;
-    const weight = parsePositiveDecimal(value);
+    const weight = parseWeight(value);
     if (weight === null) {
-      setError('Enter a valid positive weight in lb.');
+      setError('Enter a weight above zero and up to 2,000 lb.');
       return;
     }
     lock.current = true;
@@ -36,8 +36,8 @@ export default function WeightEntry({
     try {
       await onSave(weight);
       setValue('');
-    } catch {
-      setError('Could not save weight. Please try again.');
+     } catch (err) {
+      setError(err instanceof Error && err.message==='Duplicate weight'?'That weight was just recorded. Check your history.':'Could not save weight. Please try again.');
     } finally {
       lock.current = false;
       setSaving(false);

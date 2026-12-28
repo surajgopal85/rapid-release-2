@@ -170,7 +170,7 @@ export default function Paywall({ ready, onInfo, onBack }: Props) {
       <Text style={journal.body}>
         After your subscription ends, you can still view, export and delete your records.
       </Text>
-      {!validPolicies && (
+      {ready && !loading && !notice && !validPolicies && (
         <Text style={s.notice}>
           Checkout is unavailable. You can still restore a purchase or return to your journal.
         </Text>

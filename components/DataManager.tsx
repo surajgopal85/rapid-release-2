@@ -5,7 +5,7 @@ import { type Dose, logDose, updateDose, deleteDose } from '../store/doses';
 import { type WeightEntry, logWeight, updateWeight, deleteWeight } from '../store/weights';
 import { deleteLocalData, exportHistory } from '../store/data';
 import { INJECTION_SITES, supportsSite } from '../lib/injectionSites';
-import { parsePositiveDecimal } from '../lib/validation';
+import { parsePositiveDecimal, parseWeight } from '../lib/validation';
 import {
   BRANDS,
   DAYS,
@@ -99,21 +99,22 @@ export default function DataManager({ profile, doses, weights, onClose, onRefres
           );
         }
       }
-    } catch {
-      setError('Action could not be completed. Check your records before retrying.');
+    } catch (err) {
+      setError(err instanceof Error && err.message==='Duplicate weight'?'That weight is already recorded within a minute of this time.':'Action could not be completed. Check your records before retrying.');
     } finally {
       lock.current = false;
       setBusy(false);
     }
   };
   const save = () => {
+    if(mode==='weight' && parseWeight(value)===null){ setError('Enter a weight above zero and up to 2,000 lb.');return; }
     const number = parsePositiveDecimal(value);
     if (number === null) {
       setError('Enter a valid positive number.');
       return;
     }
     if (mode === 'plan') {
-      const weight = parsePositiveDecimal(startWeight);
+      const weight = parseWeight(startWeight);
       if (weight === null || (form !== 'Daily pill' && !DAYS.includes(day))) {
         setError('Check starting weight and schedule.');
         return;
