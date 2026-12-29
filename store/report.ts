@@ -1,3 +1,4 @@
+import {loadFood} from './nourish';
 import { nativeJournal } from '../lib/nativeJournal';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -18,6 +19,7 @@ export async function removeReportFile() {
 }
 export async function appointmentHtml(days: 30 | 90, includeNotes: boolean) {
   return buildAppointmentReport({
+    meals:(await loadFood()).logs,
     profile: await loadProfile(),
     doses: await loadDoses(),
     weights: await loadWeights(),

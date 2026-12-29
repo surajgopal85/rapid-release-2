@@ -3,7 +3,7 @@ import type { Dose } from '../store/doses';
 import type { WeightEntry } from '../store/weights';
 import type { CheckIn } from '../store/checkins';
 
-export type ReportInput={profile:Profile|null;doses:Dose[];weights:WeightEntry[];checkins:CheckIn[];days:30|90;includeNotes:boolean;now?:Date};
+export type ReportInput={meals?:import("./nourish").MealLog[];profile:Profile|null;doses:Dose[];weights:WeightEntry[];checkins:CheckIn[];days:30|90;includeNotes:boolean;now?:Date};
 export function escapeHtml(value:unknown):string {
   const entities: Record<string,string> = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
   return String(value??'Not recorded').replace(/[&<>"']/g,c=>entities[c]);
@@ -34,5 +34,6 @@ export function buildAppointmentReport(input:ReportInput):string{
   '<h2>Medication history</h2>'+table(['Recorded time','Medication / brand','Dose (mg)','Form / site'],doses.map(d=>[date(d.takenAt),(d.medication??'Unknown')+' / '+(d.brand??'Unknown'),d.doseMg,(d.form??'Unknown')+' / '+(d.site??'Not recorded')]))+
   '<h2>Weight history</h2>'+table(['Recorded time','Weight (lb)'],weights.map(w=>[date(w.loggedAt),w.weightLb]))+
   '<h2>Daily check-ins</h2>'+table(['Local date','Appetite / energy (1–5)','Symptoms','Water (mL) / protein (g) / waist (cm)','Fiber (g) / kcal / sleep (h) / mood (1–5)',...(input.includeNotes?['Notes']:[])],checks.map(c=>[c.day,(c.appetite??'—')+' / '+(c.energy??'—'),c.symptoms.join(', ')||'None recorded',[c.waterMl,c.proteinG,c.waistCm].map(n=>n??'—').join(' / '),[c.fiberG,c.calories,c.sleepHours,c.mood].map(n=>n??'—').join(' / '),...(input.includeNotes?[c.notes]:[])]))+
+  (input.meals?.length?'<h2>Meal journal</h2>'+table(['Day','Meal','Comfort','Energy afterward'],input.meals.filter(m=>m.day>=day(start)&&m.day<=day(now)).map(m=>[m.day,m.name,m.rating,m.energy])):'')+
   '<p class="foot">Generated from self-reported records. Missing entries do not indicate absence of symptoms or missed medication. This is not a medical assessment, measured drug level, treatment recommendation, or prescription. Dates are shown in the device’s time zone. '+(input.includeNotes?'Personal notes included.':'Personal notes excluded by request.')+'</p></body></html>';
 }

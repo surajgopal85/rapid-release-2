@@ -104,7 +104,7 @@ test('legacy dose keeps its unknown identity through migration and edit', async 
   sql.prepare('INSERT INTO doses VALUES(1,1,?)').run(takenAt);
   const { loadDoses, updateDose } = store('doses');
   const [row] = await loadDoses();
-  assert.equal(sql.prepare('PRAGMA user_version').get().user_version, 6);
+  assert.equal(sql.prepare('PRAGMA user_version').get().user_version, 7);
   for (const field of ['medication', 'brand', 'form', 'site']) assert.equal(row[field], null);
   await updateDose(1, { ...row, doseMg: 2 });
   assert.equal((await loadDoses())[0].doseMg, 2);
@@ -163,7 +163,7 @@ test('export all record types, clean up on share failure, roll back interrupted 
   assert.equal(files.size, 0);
   const lines = shared[0].trim().split('\r\n');
   assert.equal(lines.length, 6);
-  for (const line of lines) assert.equal(line.split(',').length, 26);
+  for (const line of lines) assert.equal(line.split(',').length, 29);
   assert.match(shared[0], /"1250","85","92[.]5"/);
   assert.ok(shared[0].includes("'=example"));
   Object.freeze(shared);
@@ -283,4 +283,25 @@ test('restore checks data, rolls back on failure and never overwrites an occupie
   await assert.rejects(b.restore(text), /already contains/);
   source.sql.close();
   target.sql.close();
+});
+
+test('meal feedback survives backup and export, protects occupied journals and clears on reset',async()=>{
+  const {store,sql,shared}=journal();
+  await store('profile').saveProfile({...entry,startWeightLb:152,goal:'Maintain weight',scheduleDay:'Monday'});
+  const n=store('nourish'), b=store('backup');
+  const food=await n.loadFood();
+  food.ready=true;
+  food.logs.push({day:'2025-01-01',name:'Cod & rice',rating:'Good fit',energy:'Same'});
+  await n.saveFood(food);
+  const backup=await b.snapshot();
+  await assert.rejects(b.restore(JSON.stringify(backup)),/already contains/);
+  await store('data').exportHistory();
+  assert.match(shared[0],/Cod & rice/);
+  await store('data').deleteLocalData();
+  assert.equal((await n.loadFood()).logs.length,0);
+  await b.restore(JSON.stringify(backup));
+  assert.deepEqual(await n.loadFood(),food);
+  const old={...backup,format:'journal-1'};delete old.food;
+  assert.equal(b.parseBackup(JSON.stringify(old)).food.ready,false);
+  sql.close();
 });

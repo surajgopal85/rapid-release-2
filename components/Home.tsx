@@ -1,3 +1,6 @@
+import Nourish from './Nourish';
+import {loadFood} from '../store/nourish';
+import {fresh} from '../lib/nourish';
 import DeviceTools from './DeviceTools';
 import { nativeJournal } from '../lib/nativeJournal';
 import JournalReview from './JournalReview';
@@ -42,6 +45,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
     });
     return () => subscription.remove();
   }, []);
+  const [food,setFood]=useState(fresh);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [doses, setDoses] = useState<Dose[]>([]);
   const [weights, setWeights] = useState<WeightRow[]>([]);
@@ -76,6 +80,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
     const nextCheckins = await loadCheckIns();
     const nextInventory = await loadInventory();
     const nextHidden = await loadHiddenSections();
+    setFood(await loadFood());
     setInventory(nextInventory);
     setHidden(nextHidden);
     setCheckins(nextCheckins);
@@ -378,6 +383,10 @@ export default function Home({ onReset }: { onReset: () => void }) {
         </Pressable>
       )}
 
+      {(isToday || isHistory) && !locked && (
+        <Nourish profile={profile} doses={doses} checks={checkins} history={isHistory}
+          food={food} update={setFood} checkIn={()=>setCheckin({entry:today})}/>
+      )}
       {isToday && !locked && !hidden.includes('review') && (
         <Activity
           entries={[
@@ -558,7 +567,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
       {isYou && (
         <DeviceTools
           refresh={refresh}
-          empty={!weights.length && !doses.length && !checkins.length && !inventory.length}
+          empty={!food.logs.length && !weights.length && !doses.length && !checkins.length && !inventory.length}
         />
       )}
       {isYou && (

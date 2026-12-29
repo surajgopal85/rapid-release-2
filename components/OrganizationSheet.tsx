@@ -216,7 +216,7 @@ export default function OrganizationSheet({ mode, items, hidden, onClose, onRefr
         {mode === 'report' && (
           <>
             <Text style={s.body}>
-              Prepare a shareable document of your recorded medication, weight and check-ins. The
+              Prepare a shareable document of your recorded medication, weight, meals and check-ins. The
               report is generated on this device. Choose a trusted destination.
             </Text>
             <View style={s.row}>

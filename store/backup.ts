@@ -10,9 +10,12 @@ import { INVENTORY_UNITS, normalizeHidden } from '../lib/organization';
 import { validWeight } from '../lib/validation';
 import { assertRecordedTime } from '../lib/records';
 
+import {loadFood} from './nourish';
+import {fresh,validateFood} from '../lib/nourish';
 export async function snapshot() {
   return {
-    format: 'journal-1',
+    format: 'journal-2',
+    food: await loadFood(),
     profile: await loadProfile(),
     doses: await loadDoses(),
     weights: await loadWeights(),
@@ -44,11 +47,13 @@ export async function shareBackup() {
 export function parseBackup(text: string): Backup {
   const b = JSON.parse(text) as Backup;
   if (
-    b.format !== 'journal-1' ||
+    !['journal-1','journal-2'].includes(b.format) ||
     !b.profile ||
     ![b.doses, b.weights, b.checkins, b.inventory, b.hidden].every(Array.isArray)
   )
     throw Error('Invalid backup');
+  if (b.format==='journal-1') b.food=fresh();
+  validateFood(b.food);
   validateProfile(b.profile);
   for (const d of b.doses) validateDose(d);
   for (const w of b.weights) {
@@ -95,6 +100,9 @@ export async function restore(text: string) {
       'INSERT OR REPLACE INTO profile(id,medication,form,brand,doseMg,scheduleDay,startWeightLb,goal) VALUES(1,?,?,?,?,?,?,?)',
       [p.medication, p.form, p.brand, p.doseMg, p.scheduleDay, p.startWeightLb, p.goal],
     );
+    const existing=await tx.getFirstAsync<{data:string}>('SELECT data FROM nourish WHERE id=1');
+    if(existing && validateFood(JSON.parse(existing.data)).logs.length) throw Error('Journal already contains meals');
+    await tx.runAsync('INSERT OR REPLACE INTO nourish(id,data) VALUES(1,?)',[JSON.stringify(b.food)]);
     for (const d of b.doses.slice().reverse())
       await tx.runAsync(
         'INSERT INTO doses(doseMg,takenAt,medication,form,brand,site) VALUES(?,?,?,?,?,?)',

@@ -71,7 +71,7 @@ export default function DeviceTools({
         b.weights.length +
         ' weights · ' +
         b.checkins.length +
-        ' check-ins. This replaces your current plan and dashboard preferences. Reminders stay unchanged.',
+        ' check-ins. This replaces your plan, food preferences, favorites, groceries and dashboard preferences. Reminders stay unchanged.',
       save: () => restore(text),
     });
   };
@@ -112,7 +112,7 @@ export default function DeviceTools({
           {button('Review latest weight', weight)}
           <Text style={j.heading}>Journal backup</Text>
           <Text style={j.body}>
-            An unencrypted JSON file includes your health history, notes, plan, inventory and
+            An unencrypted JSON file includes your health history, meals, food preferences, notes, plan, inventory and
             preferences. Save it only to a private location. Reminders and subscriptions are
             excluded.
           </Text>
