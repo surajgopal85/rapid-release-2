@@ -4,7 +4,7 @@ let opening: Promise<SQLite.SQLiteDatabase> | null = null;
 export async function getDb() {
   if (!opening) {
     opening = (async () => {
-      const db = await SQLite.openDatabaseAsync('glp1.db');
+      const db = await SQLite.openDatabaseAsync(typeof __DEV__ !== 'undefined' && __DEV__ ? 'glp1-development.db' : 'glp1.db');
       try {
         await db.execAsync('PRAGMA secure_delete = ON');
         // Only initialization runs here; no other store can use the handle yet.

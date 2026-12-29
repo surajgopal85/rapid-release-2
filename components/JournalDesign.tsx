@@ -65,3 +65,35 @@ export function Horizon() {
     </View>
   );
 }
+
+const recordColors = {
+  Medication: '#FCE6CF',
+  Weight: '#DDEDE5',
+  'Check-in': '#E9E5F6',
+  Inventory: '#DFEBF5',
+  Meal: '#F8EAC1',
+};
+
+export function RecordSummary({kind, value, at, detail}: {
+  kind: keyof typeof recordColors;
+  value: string;
+  at?: string;
+  detail?: string;
+}) {
+  const date = at ? new Date(at) : null;
+  return (
+    <View style={{gap: 7}}>
+      <View style={[journal.row, {justifyContent:'space-between'}]}>
+        <View style={{backgroundColor:recordColors[kind], paddingHorizontal:10, paddingVertical:6, borderRadius:10}}>
+          <Text style={[journal.label,{color:ink}]}>{kind.toUpperCase()}</Text>
+        </View>
+        {date && <Text style={journal.body}>{date.toLocaleDateString(undefined,
+          {month:'short', day:'numeric', year:'numeric'})}</Text>}
+      </View>
+      <Text style={{color:ink,fontSize:20,fontWeight:'600',fontVariant:['tabular-nums']}}>{value}</Text>
+      {(date || detail) && <Text style={journal.body}>{[
+        date?.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}), detail
+      ].filter(Boolean).join('  ·  ')}</Text>}
+    </View>
+  );
+}

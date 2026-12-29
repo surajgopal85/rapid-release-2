@@ -8,7 +8,7 @@ import SiteMap from './SiteMap';
 import Activity from './Activity';
 import WeekStory from './WeekStory';
 import { Dashboard, symbols, Landscape, Metric, type Panel } from './Dashboard';
-import { journal, ink } from './JournalDesign';
+import { journal, ink, RecordSummary } from './JournalDesign';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Linking } from 'react-native';
 import { loadProfile, type Profile } from '../store/profile';
@@ -29,7 +29,8 @@ import OrganizationSheet from './OrganizationSheet';
 import { loadInventory, loadHiddenSections } from '../store/organization';
 import type { InventoryItem, Section } from '../lib/organization';
 
-export default function Home({ onReset }: { onReset: () => void }) {
+export default function Home({ onReset, onPreview }: { onReset: () => void; onPreview?: () => void }) {
+  const [mealRequest, requestMeal] = useState(0);
   const [tab, setTab] = useState<Panel>('Today');
   useEffect(() => {
     const open = (url: string | null | undefined) => {
@@ -180,6 +181,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
   );
   return (
     <Dashboard
+      openMeals={() => requestMeal(n => n + 1)}
       actions={[
         {
           title: 'Medication',
@@ -202,6 +204,15 @@ export default function Home({ onReset }: { onReset: () => void }) {
           run: () => setShowWeightEntry(true),
         },
         {
+          title: 'Meal',
+          detail: 'Explore Nourish and log a dish',
+          icon: symbols.meal,
+          run: () => {
+            setTab('Today');
+            requestMeal(n => n + 1);
+          },
+        },
+        {
           title: 'Daily check-in',
           detail: 'Symptoms, water, protein, waist and notes',
           icon: symbols.check,
@@ -221,6 +232,13 @@ export default function Home({ onReset }: { onReset: () => void }) {
       }}
       locked={locked || showData || showWeightEntry || !!checkin || !!organization}
     >
+      {__DEV__ && isYou && onPreview && (
+        <Pressable accessibilityRole="button" style={journal.card} onPress={onPreview}>
+          <Text style={journal.label}>DEVELOPMENT</Text>
+          <Text style={journal.heading}>Try the sample journal →</Text>
+          <Text style={journal.body}>Test records stay on this device. Reload to return to full access.</Text>
+        </Pressable>
+      )}
       {isToday && saved && !locked && (
         <Pressable
           accessibilityRole="button"
@@ -384,7 +402,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
       )}
 
       {(isToday || isHistory) && !locked && (
-        <Nourish profile={profile} doses={doses} checks={checkins} history={isHistory}
+        <Nourish request={mealRequest} consume={requestMeal} profile={profile} doses={doses} checks={checkins} history={isHistory}
           food={food} update={setFood} checkIn={()=>setCheckin({entry:today})}/>
       )}
       {isToday && !locked && !hidden.includes('review') && (
@@ -457,13 +475,8 @@ export default function Home({ onReset }: { onReset: () => void }) {
                   key={d.id}
                   style={{ gap: 3, borderTopWidth: 1, borderColor: '#E7E5DA', paddingTop: 10 }}
                 >
-                  <Text style={{ color: ink, fontSize: 16, fontWeight: '600' }}>
-                    {d.brand ?? 'Medication unknown'} · {d.doseMg} mg
-                  </Text>
-                  <Text style={journal.body}>
-                    {new Date(d.takenAt).toLocaleString()}
-                    {d.site ? ' · ' + d.site : ''}
-                  </Text>
+                  <RecordSummary kind="Medication" at={d.takenAt} detail={d.site ?? undefined}
+                    value={(d.brand ?? 'Medication unknown') + ' · ' + d.doseMg + ' mg'} />
                 </View>
               ))}
             </View>
@@ -486,9 +499,9 @@ export default function Home({ onReset }: { onReset: () => void }) {
             <Text style={styles.buttonText}>Log weight</Text>
           </Pressable>
           {weights.slice(0, 5).map((w) => (
-            <Text key={w.id} style={styles.row}>
-              {w.weightLb} lb — {new Date(w.loggedAt).toLocaleDateString()}
-            </Text>
+            <View key={w.id} style={journal.card}>
+              <RecordSummary kind="Weight" value={w.weightLb + ' lb'} at={w.loggedAt} />
+            </View>
           ))}
         </>
       )}

@@ -1,10 +1,12 @@
+import Nourish from './Nourish';
+import { fresh } from '../lib/nourish';
 import Activity from './Activity';
 import WeekStory from './WeekStory';
 import { Dashboard, symbols, Landscape, Metric, type Panel } from './Dashboard';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ProgressCard from './ProgressCard';
-import { journal as s, ink, pine } from './JournalDesign';
+import { journal as s, ink, pine, RecordSummary } from './JournalDesign';
 
 const sample = [185, 183.6, 184, 182.7].map((weightLb, i) => ({
   id: i + 1,
@@ -12,13 +14,17 @@ const sample = [185, 183.6, 184, 182.7].map((weightLb, i) => ({
   loggedAt: new Date(2026, 9, 1 + i * 7, 12).toISOString(),
 }));
 export default function Preview({
+  onTest,
   onSubscribe,
   onArchive,
 }: {
+  onTest?: () => void;
   onSubscribe: () => void;
   onArchive?: () => void;
 }) {
+  const [mealRequest, requestMeal] = useState(0);
   const [tab, setTab] = useState<Panel>('Today');
+  const [food,setFood] = useState(fresh);
   const [logged, setLogged] = useState(false);
   const [weighed, setWeighed] = useState(false);
   const [energy, setEnergy] = useState('');
@@ -46,10 +52,12 @@ export default function Preview({
     ...(logged ? ['Medication logged'] : []),
     ...(energy ? ['Energy · ' + energy] : []),
     ...(weighed ? ['Weight · 183.1 lb'] : []),
+    ...food.logs.map(log => 'Meal · ' + log.name),
     'Weight · 182.7 lb',
   ];
   return (
     <Dashboard
+      openMeals={() => requestMeal(n => n + 1)}
       actions={[
         {
           title: logged ? 'Undo sample dose' : 'Log a sample dose',
@@ -70,6 +78,15 @@ export default function Preview({
           },
         },
         {
+          title: 'Meal',
+          detail: 'Explore Nourish and log a dish',
+          icon: symbols.meal,
+          run: () => {
+            setTab('Today');
+            requestMeal(n => n + 1);
+          },
+        },
+        {
           title: 'Daily check-in',
           detail: 'Try an energy rating',
           icon: symbols.check,
@@ -80,6 +97,16 @@ export default function Preview({
       select={setTab}
       sample
     >
+      {tab === 'Today' && onArchive && (
+        <Pressable accessibilityRole="button" style={s.card} onPress={onArchive}>
+          <Text style={s.link}>My records · View or export →</Text>
+        </Pressable>
+      )}
+      {__DEV__ && tab === 'You' && onTest && (
+        <Pressable accessibilityRole="button" style={s.card} onPress={onTest}>
+          <Text style={s.link}>Return to full development access →</Text>
+        </Pressable>
+      )}
       {tab === 'Today' && (
         <>
           <Landscape
@@ -99,6 +126,11 @@ export default function Preview({
               </Text>
             </Pressable>
           </Landscape>
+          <Nourish sample={now} request={mealRequest} consume={requestMeal} history={false}
+            profile={{brand:'Sample', medication:'Sample', form:'Weekly shot', doseMg:1,
+              startWeightLb:185, goal:'', scheduleDay:'Monday'}}
+            doses={doses.map((d,id)=>({...d,id,site:null,doseMg:1,brand:'Sample',medication:'Sample',form:'Weekly shot'}))}
+            checks={checks.map(c=>({...c,notes:'',recordedAt:now.toISOString()}))} food={food} update={setFood} checkIn={()=>setTab('Log')}/>
           <View style={s.row}>
             <Metric
               trend={weights.map((w) => w.weightLb)}
@@ -161,7 +193,7 @@ export default function Preview({
         </>
       )}
       {tab === 'Journal' && (
-        <View style={s.card}>
+        <>
           <Text style={s.heading}>Sample history</Text>
           {[
             ['Oct 22', ...history],
@@ -171,18 +203,18 @@ export default function Preview({
             ['Oct 8', 'Weight · 183.6 lb'],
             ['Oct 1', 'Weight · 185.0 lb'],
           ].map(([date, ...entries]) => (
-            <View key={date} style={p.entry}>
-              <Text style={[s.label, { width: 64 }]}>{date.toUpperCase()}</Text>
-              <View style={{ flex: 1, gap: 5 }}>
-                {entries.map((e) => (
-                  <Text key={e} style={s.body}>
-                    {e}
-                  </Text>
-                ))}
-              </View>
+            <View key={date} style={s.card}>
+              <Text style={s.heading}>{date}</Text>
+              {entries.map(e => (
+                <View key={e} style={p.entry}>
+                  <RecordSummary kind={e.startsWith('Weight') ? 'Weight' : e.startsWith('Meal') ?
+                    'Meal' : e.startsWith('Energy') ? 'Check-in' : 'Medication'}
+                    value={e.replace(/^(Weight|Meal) · /, '')} />
+                </View>
+              ))}
             </View>
           ))}
-        </View>
+        </>
       )}
 
       {tab === 'You' && (
@@ -196,6 +228,7 @@ export default function Preview({
             style={p.link}
             accessibilityRole="button"
             onPress={() => {
+              setFood(fresh());
               setLogged(false);
               setWeighed(false);
               setEnergy('');
@@ -240,12 +273,6 @@ const p = StyleSheet.create({
     padding: 14,
     minHeight: 48,
   },
-  entry: {
-    flexDirection: 'row',
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderColor: '#E7E5DA',
-    alignItems: 'baseline',
-  },
+  entry: {paddingTop:12, borderTopWidth:1, borderColor:'#E7E5DA'},
   link: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
 });

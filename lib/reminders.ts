@@ -1,7 +1,7 @@
 import { IosAuthorizationStatus } from 'expo-notifications';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-export const JOURNAL_REMINDER = 'journal-reminder-v1';
+export const JOURNAL_REMINDER = typeof __DEV__ !== 'undefined' && __DEV__ ? 'journal-reminder-dev' : 'journal-reminder-v1';
 export async function cancelJournalReminder() {
   if (Platform.OS === 'ios') await Notifications.cancelScheduledNotificationAsync(JOURNAL_REMINDER);
 }

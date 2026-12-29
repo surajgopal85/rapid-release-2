@@ -32,8 +32,10 @@ export function Dashboard({
   children,
   sample = false,
   locked = false,
+  openMeals,
   actions,
 }: {
+  openMeals: () => void;
   actions: { title: string; detail: string; icon: string; run: () => void }[];
   panel: Panel;
   select: (p: Panel) => void;
@@ -146,7 +148,7 @@ export function Dashboard({
           { paddingTop: 66, paddingBottom: 30, width: '100%', maxWidth: 680, alignSelf: 'center' },
         ]}
       >
-        <Masthead tag={sample ? 'SAMPLE' : 'MY JOURNAL'} />
+        <Masthead tag={__DEV__ ? (sample ? '14.1 · SAMPLE' : '14.1 · DEV') : sample ? 'SAMPLE' : 'MY JOURNAL'} />
         <View style={{ gap: 3 }}>
           <Text accessibilityRole="header" style={j.title}>
             {panel === 'Log' ? 'New entry' : panel}
@@ -163,6 +165,32 @@ export function Dashboard({
             </Text>
           ) : null}
         </View>
+        {(panel === 'Journal' || panel === 'Today') && !locked && (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Pressable accessibilityRole="button" onPress={() => setSheet(true)}
+              style={({pressed}) => ({ flex: 1, alignItems: 'center', justifyContent: 'center',
+                padding: 13, borderRadius: 16, borderWidth:1, borderColor:'#BD723F', backgroundColor: pressed ? '#F3A766' : '#FFBF86' })}>
+              <Text style={[j.link, {color: ink}]}>＋ Add entry</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button"
+              onPress={() => select(panel === 'Today' ? 'Journal' : 'Today')}
+              style={({pressed}) => ({ flex: 1, alignItems: 'center', justifyContent: 'center',
+                padding: 13, borderRadius: 16, borderWidth:1.5, borderColor:pine, backgroundColor: pressed ? (panel === 'Journal' ? ink : '#C9DDD2') : panel === 'Journal' ? pine : '#E3EFE5' })}>
+              <Text style={[j.link, panel === 'Journal' && {color:'white'}]}>{panel === 'Today' ? 'View history →' : '← Today'}</Text>
+            </Pressable>
+          </View>
+        )}
+        {panel === 'Today' && !locked && (
+          <Pressable accessibilityRole="button" onPress={openMeals}
+            style={({pressed}) => ({ flexDirection:'row', alignItems:'center', gap:10,
+              borderRadius:16, paddingHorizontal:16, minHeight:52, backgroundColor:pressed?'#204E43':ink })}>
+            <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
+              <Path d={symbols.meal} stroke="#FFBF86" strokeWidth={1.8} fill="none" strokeLinecap="round"/>
+            </Svg>
+            <Text style={{fontFamily:serif, fontSize:20, color:paper}}>Nourish</Text>
+            <Text style={{flex:1,textAlign:'right',color:paper,fontWeight:'600'}}>Meal ideas →</Text>
+          </Pressable>
+        )}
         {children}
       </ScrollView>
       <View style={s.bar}>
@@ -398,6 +426,7 @@ const s = StyleSheet.create({
 });
 
 export const symbols = {
+  meal: 'M3 3v5q0 4 4 4t4-4V3M7 3v18M19 21V3q-5 4-5 11h5',
   dose: 'M6 19a5 5 0 010-7l7-7a5 5 0 017 7l-7 7a5 5 0 01-7 0M9 9l7 7',
   weight: 'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M7 9q5-5 10 0M12 11l2-4',
   check: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0M8 12l3 3 5-6',
