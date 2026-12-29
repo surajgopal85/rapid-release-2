@@ -148,7 +148,7 @@ export function Dashboard({
           { paddingTop: 66, paddingBottom: 30, width: '100%', maxWidth: 680, alignSelf: 'center' },
         ]}
       >
-        <Masthead tag={sample ? 'SAMPLE' : __DEV__ ? 'DEV · TEST DATA' : 'MY JOURNAL'} />
+        <Masthead tag={__DEV__ ? (sample ? '14.1 · SAMPLE' : '14.1 · DEV') : sample ? 'SAMPLE' : 'MY JOURNAL'} />
         <View style={{ gap: 3 }}>
           <Text accessibilityRole="header" style={j.title}>
             {panel === 'Log' ? 'New entry' : panel}
@@ -169,14 +169,14 @@ export function Dashboard({
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Pressable accessibilityRole="button" onPress={() => setSheet(true)}
               style={({pressed}) => ({ flex: 1, alignItems: 'center', justifyContent: 'center',
-                padding: 13, borderRadius: 16, backgroundColor: pressed ? '#F3A766' : '#FFBF86' })}>
+                padding: 13, borderRadius: 16, borderWidth:1, borderColor:'#BD723F', backgroundColor: pressed ? '#F3A766' : '#FFBF86' })}>
               <Text style={[j.link, {color: ink}]}>＋ Add entry</Text>
             </Pressable>
             <Pressable accessibilityRole="button"
               onPress={() => select(panel === 'Today' ? 'Journal' : 'Today')}
               style={({pressed}) => ({ flex: 1, alignItems: 'center', justifyContent: 'center',
-                padding: 13, borderRadius: 16, backgroundColor: pressed ? '#C9DDD2' : '#E3EFE5' })}>
-              <Text style={j.link}>{panel === 'Today' ? 'View history →' : '← Today'}</Text>
+                padding: 13, borderRadius: 16, borderWidth:1.5, borderColor:pine, backgroundColor: pressed ? (panel === 'Journal' ? ink : '#C9DDD2') : panel === 'Journal' ? pine : '#E3EFE5' })}>
+              <Text style={[j.link, panel === 'Journal' && {color:'white'}]}>{panel === 'Today' ? 'View history →' : '← Today'}</Text>
             </Pressable>
           </View>
         )}

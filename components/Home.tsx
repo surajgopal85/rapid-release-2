@@ -8,7 +8,7 @@ import SiteMap from './SiteMap';
 import Activity from './Activity';
 import WeekStory from './WeekStory';
 import { Dashboard, symbols, Landscape, Metric, type Panel } from './Dashboard';
-import { journal, ink } from './JournalDesign';
+import { journal, ink, RecordSummary } from './JournalDesign';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Linking } from 'react-native';
 import { loadProfile, type Profile } from '../store/profile';
@@ -475,13 +475,8 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
                   key={d.id}
                   style={{ gap: 3, borderTopWidth: 1, borderColor: '#E7E5DA', paddingTop: 10 }}
                 >
-                  <Text style={{ color: ink, fontSize: 16, fontWeight: '600' }}>
-                    {d.brand ?? 'Medication unknown'} · {d.doseMg} mg
-                  </Text>
-                  <Text style={journal.body}>
-                    {new Date(d.takenAt).toLocaleString()}
-                    {d.site ? ' · ' + d.site : ''}
-                  </Text>
+                  <RecordSummary kind="Medication" at={d.takenAt} detail={d.site ?? undefined}
+                    value={(d.brand ?? 'Medication unknown') + ' · ' + d.doseMg + ' mg'} />
                 </View>
               ))}
             </View>
@@ -504,9 +499,9 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
             <Text style={styles.buttonText}>Log weight</Text>
           </Pressable>
           {weights.slice(0, 5).map((w) => (
-            <Text key={w.id} style={styles.row}>
-              {w.weightLb} lb — {new Date(w.loggedAt).toLocaleDateString()}
-            </Text>
+            <View key={w.id} style={journal.card}>
+              <RecordSummary kind="Weight" value={w.weightLb + ' lb'} at={w.loggedAt} />
+            </View>
           ))}
         </>
       )}

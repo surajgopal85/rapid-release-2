@@ -78,9 +78,11 @@ export default function JournalReview({
             key={e.day}
             accessibilityRole="button"
             onPress={() => edit(e)}
-            style={{ gap: 6, paddingVertical: 6 }}
+            style={{ gap: 6, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#DBD5EA', backgroundColor: '#F6F4FB' }}
           >
-            <Text style={j.label}>{e.day} ↗</Text>
+            <View style={[j.row,{justifyContent:'space-between'}]}>
+              <Text style={j.link}>{e.day}</Text><Text style={j.link}>Edit →</Text>
+            </View>
             <Text numberOfLines={3} style={j.body}>
               {[e.symptoms.join(', '), e.notes].filter(Boolean).join(' · ') ||
                 'View daily measurements'}
