@@ -14,11 +14,19 @@ export default function CheckInSheet({
 }) {
   const [day] = useState(entry?.day ?? localDay());
   const [appetite, setAppetite] = useState<number | null>(entry?.appetite ?? null);
+  const [mood, setMood] = useState<number | null>(entry?.mood ?? null);
   const [energy, setEnergy] = useState<number | null>(entry?.energy ?? null);
   const [symptoms, setSymptoms] = useState<string[]>(entry?.symptoms ?? []);
   const [notes, setNotes] = useState(entry?.notes ?? '');
   const [values, setValues] = useState(
-    [entry?.waterMl, entry?.proteinG, entry?.waistCm].map((v) => String(v ?? '')),
+    [
+      entry?.waterMl,
+      entry?.proteinG,
+      entry?.waistCm,
+      entry?.fiberG,
+      entry?.calories,
+      entry?.sleepHours,
+    ].map((v) => String(v ?? '')),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -46,7 +54,7 @@ export default function CheckInSheet({
     }
   };
   const save = () => {
-    const [waterMl, proteinG, waistCm] = values.map((v) =>
+    const [waterMl, proteinG, waistCm, fiberG, calories, sleepHours] = values.map((v) =>
       !v.trim()
         ? null
         : /^\d+(?:[.,]\d+)?$/.test(v.trim())
@@ -54,10 +62,13 @@ export default function CheckInSheet({
           : NaN,
     );
     if (
-      [waterMl, proteinG, waistCm].some((n) => n !== null && !Number.isFinite(n)) ||
-      waistCm === 0
+      [waterMl, proteinG, waistCm, fiberG, calories, sleepHours].some(
+        (n) => n !== null && !Number.isFinite(n),
+      ) ||
+      waistCm === 0 ||
+      (sleepHours ?? 0) > 24
     ) {
-      setError('Check your numbers. Use a positive waist measurement or leave it blank.');
+      setError('Use numbers only, a positive waist measurement and up to 24 hours of sleep.');
       return;
     }
     void run(() =>
@@ -71,6 +82,10 @@ export default function CheckInSheet({
         waterMl,
         proteinG,
         waistCm,
+        fiberG,
+        calories,
+        sleepHours,
+        mood,
       }),
     );
   };
@@ -116,6 +131,7 @@ export default function CheckInSheet({
         </Text>
         {score('Appetite', appetite, setAppetite)}
         {score('Energy', energy, setEnergy)}
+        {score('Mood', mood, setMood)}
         <Text style={s.label}>Symptoms you noticed</Text>
         <View style={s.options}>
           {SYMPTOMS.map((symptom) => (
@@ -140,7 +156,14 @@ export default function CheckInSheet({
           <Text style={j.body}>
             Optional · Enter the full day’s totals. Leave unknown values blank.
           </Text>
-          {['Water (mL)', 'Protein (g)', 'Waist (cm)'].map((name, i) => (
+          {[
+            'Water (mL)',
+            'Protein (g)',
+            'Waist (cm)',
+            'Fiber (g)',
+            'Food energy (kcal)',
+            'Sleep (hours)',
+          ].map((name, i) => (
             <View key={name} style={s.group}>
               <Text style={s.label}>{name}</Text>
               <TextInput
@@ -153,6 +176,33 @@ export default function CheckInSheet({
                 onChangeText={(text) => setValues((old) => old.map((v, k) => (k === i ? text : v)))}
                 style={[s.input, { minHeight: 46 }]}
               />
+              {i < 2 && (
+                <View style={j.row}>
+                  {(i === 0 ? [150, 250, 500] : [5, 10, 20]).map((amount) => (
+                    <Pressable
+                      key={amount}
+                      accessibilityRole="button"
+                      disabled={busy}
+                      style={s.chip}
+                      onPress={() =>
+                        setValues((old) =>
+                          old.map((v, k) =>
+                            k !== i || !/^([0-9]+([.,][0-9]+)?)?$/.test(v.trim())
+                              ? v
+                              : String(
+                                  Math.round((Number(v.replace(',', '.')) + amount) * 100) / 100,
+                                ),
+                          ),
+                        )
+                      }
+                    >
+                      <Text style={j.link}>
+                        +{amount} {i ? 'g' : 'mL'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
             </View>
           ))}
         </View>

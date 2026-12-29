@@ -10,7 +10,7 @@ export async function getDb() {
         // Only initialization runs here; no other store can use the handle yet.
         await db.withTransactionAsync(async () => {
           const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-          if ((version?.user_version ?? 0) > 5) throw new Error('Unsupported database version');
+          if ((version?.user_version ?? 0) > 7) throw new Error('Unsupported database version');
           await db.execAsync(`
             CREATE TABLE IF NOT EXISTS profile (
               id INTEGER PRIMARY KEY CHECK (id = 1), medication TEXT, form TEXT, brand TEXT,
@@ -51,10 +51,10 @@ export async function getDb() {
             );
           `);
           const fields=await db.getAllAsync<{name:string}>('PRAGMA table_info(checkins)');
-          for(const field of ['waterMl','proteinG','waistCm']){
+          for(const field of ['waterMl','proteinG','waistCm','fiberG','calories','sleepHours','mood']){
             if(!fields.some(c=>c.name===field)) await db.execAsync('ALTER TABLE checkins ADD COLUMN '+field+' REAL');
           }
-          await db.execAsync('PRAGMA user_version = 5');
+          await db.execAsync('CREATE TABLE IF NOT EXISTS nourish(id INTEGER PRIMARY KEY CHECK(id=1),data TEXT NOT NULL); PRAGMA user_version = 7');
         });
         return db;
       } catch (error) {

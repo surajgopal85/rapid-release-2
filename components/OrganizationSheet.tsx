@@ -1,3 +1,4 @@
+import { nativeJournal } from '../lib/nativeJournal';
 import { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
@@ -99,13 +100,18 @@ export default function OrganizationSheet({ mode, items, hidden, onClose, onRefr
         {mode === 'inventory' && (
           <>
             <Text style={s.body}>
-              Manually record supplies on hand. Counts do not automatically change when you log a dose
-              and are not a dosing or refill recommendation.
+              Manually record supplies on hand. Counts do not automatically change when you log a
+              dose and are not a dosing or refill recommendation.
             </Text>
             {!editing ? (
               <>
                 {items.map((item) => (
-                  <Pressable disabled={busy} key={item.id} onPress={() => begin(item)} style={s.card}>
+                  <Pressable
+                    disabled={busy}
+                    key={item.id}
+                    onPress={() => begin(item)}
+                    style={s.card}
+                  >
                     <Text style={s.heading}>{item.name}</Text>
                     <Text style={s.body}>
                       {item.quantity} {item.unit.toLowerCase()} · Updated{' '}
@@ -184,8 +190,9 @@ export default function OrganizationSheet({ mode, items, hidden, onClose, onRefr
         {mode === 'preferences' && (
           <>
             <Text style={s.body}>
-              Choose the cards on your Today screen. Hiding a card does not delete its history or disable
-              scheduled reminders. Medication logging and access to settings always remain available.
+              Choose the cards on your Today screen. Hiding a card does not delete its history or
+              disable scheduled reminders. Medication logging and access to settings always remain
+              available.
             </Text>
             {DASHBOARD_SECTIONS.map(([section, label]) =>
               choice(label, !sections.includes(section), () =>
@@ -209,8 +216,8 @@ export default function OrganizationSheet({ mode, items, hidden, onClose, onRefr
         {mode === 'report' && (
           <>
             <Text style={s.body}>
-              Prepare a shareable document of your recorded medication, weight and check-ins. The report
-              is generated on this device. Choose a trusted destination.
+              Prepare a shareable document of your recorded medication, weight, meals and check-ins. The
+              report is generated on this device. Choose a trusted destination.
             </Text>
             <View style={s.row}>
               {([30, 90] as const).map((d) => choice(d + ' days', days === d, () => setDays(d)))}
@@ -218,12 +225,17 @@ export default function OrganizationSheet({ mode, items, hidden, onClose, onRefr
             {choice('Include personal notes', notes, () => setNotes((v) => !v))}
             <Text style={s.body}>
               Personal notes are excluded by default. The report includes other sensitive health
-              information. You can print the HTML document to PDF in a compatible app.
+              information.{' '}
+              {nativeJournal
+                ? 'A PDF will be created on this device.'
+                : 'This build shares HTML. Print it to PDF in a compatible app.'}
             </Text>
             {
               <SheetAction
                 busy={busy}
-                label={busy ? 'Preparing…' : 'Share appointment summary'}
+                label={
+                  busy ? 'Preparing…' : nativeJournal ? 'Share PDF' : 'Share appointment summary'
+                }
                 onPress={() => {
                   void run(() => shareAppointmentReport(days, notes), false);
                 }}

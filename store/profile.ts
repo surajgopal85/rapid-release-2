@@ -13,11 +13,14 @@ export type Profile = {
 };
 
 export const initDb = getDb;
-export async function saveProfile(p: Profile) {
+export function validateProfile(p:Profile) {
   if (!isPositiveFinite(p.doseMg) || !validWeight(p.startWeightLb)) throw new Error('Invalid record value');
   assertIdentity(p);
   if (!p.medication || !p.form || !p.brand || !GOALS.includes(p.goal) ||
       (p.form === 'Daily pill' ? p.scheduleDay !== 'Daily' : !DAYS.includes(p.scheduleDay))) throw new Error('Invalid plan');
+}
+export async function saveProfile(p: Profile) {
+  validateProfile(p);
   const d = await initDb();
   await d.runAsync(
     `INSERT OR REPLACE INTO profile

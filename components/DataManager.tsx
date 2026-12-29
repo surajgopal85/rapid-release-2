@@ -17,6 +17,7 @@ import {
 } from '../lib/records';
 
 type Props = {
+  startInPlan?: boolean;
   profile: Profile;
   doses: Dose[];
   weights: WeightEntry[];
@@ -27,17 +28,25 @@ type Props = {
 type Mode = 'list' | 'dose' | 'weight' | 'plan' | 'reset';
 const UNKNOWN = 'Unknown (legacy)';
 
-export default function DataManager({ profile, doses, weights, onClose, onRefresh, onReset }: Props) {
-  const [mode, setMode] = useState<Mode>('list');
+export default function DataManager({
+  startInPlan,
+  profile,
+  doses,
+  weights,
+  onClose,
+  onRefresh,
+  onReset,
+}: Props) {
+  const [mode, setMode] = useState<Mode>(startInPlan ? 'plan' : 'list');
   const [id, setId] = useState<number | null>(null);
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(startInPlan ? String(profile.doseMg) : '');
   const [time, setTime] = useState('');
   const [originalTime, setOriginalTime] = useState('');
   const [medication, setMedication] = useState(profile.medication);
   const [form, setForm] = useState(profile.form);
   const [brand, setBrand] = useState(profile.brand);
   const [site, setSite] = useState<string | null>(null);
-  const [day, setDay] = useState(profile.scheduleDay);
+  const [day, setDay] = useState(profile.scheduleDay === 'Daily' ? '' : profile.scheduleDay);
   const [goal, setGoal] = useState(profile.goal);
   const [startWeight, setStartWeight] = useState(String(profile.startWeightLb));
   const [deleteConfirm, setDeleteConfirm] = useState(false);
@@ -100,14 +109,21 @@ export default function DataManager({ profile, doses, weights, onClose, onRefres
         }
       }
     } catch (err) {
-      setError(err instanceof Error && err.message==='Duplicate weight'?'That weight is already recorded within a minute of this time.':'Action could not be completed. Check your records before retrying.');
+      setError(
+        err instanceof Error && err.message === 'Duplicate weight'
+          ? 'That weight is already recorded within a minute of this time.'
+          : 'Action could not be completed. Check your records before retrying.',
+      );
     } finally {
       lock.current = false;
       setBusy(false);
     }
   };
   const save = () => {
-    if(mode==='weight' && parseWeight(value)===null){ setError('Enter a weight above zero and up to 2,000 lb.');return; }
+    if (mode === 'weight' && parseWeight(value) === null) {
+      setError('Enter a weight above zero and up to 2,000 lb.');
+      return;
+    }
     const number = parsePositiveDecimal(value);
     if (number === null) {
       setError('Enter a valid positive number.');
@@ -182,7 +198,12 @@ export default function DataManager({ profile, doses, weights, onClose, onRefres
       />
     </View>
   );
-  const choices = (label: string, options: string[], selected: string, change: (v: string) => void) => (
+  const choices = (
+    label: string,
+    options: string[],
+    selected: string,
+    change: (v: string) => void,
+  ) => (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.choices}>
@@ -225,7 +246,13 @@ export default function DataManager({ profile, doses, weights, onClose, onRefres
           <>
             {<SheetAction busy={busy} label={'Edit medication plan'} onPress={plan} />}
             {<SheetAction busy={busy} label={'Add past dose'} onPress={() => begin('dose')} />}
-            {<SheetAction busy={busy} label={'Add past weigh-in'} onPress={() => begin('weight')} />}
+            {
+              <SheetAction
+                busy={busy}
+                label={'Add past weigh-in'}
+                onPress={() => begin('weight')}
+              />
+            }
             <Text style={styles.heading}>Dose history ({doses.length})</Text>
             {!doses.length && <Text>No records yet.</Text>}
             {doses.map((d) => (
@@ -259,8 +286,8 @@ export default function DataManager({ profile, doses, weights, onClose, onRefres
             ))}
             <Text style={styles.heading}>Your data</Text>
             <Text>
-              CSV contains sensitive health records. Choose a trusted destination; copies shared outside
-              this app are not controlled by the app.
+              CSV contains sensitive health records. Choose a trusted destination; copies shared
+              outside this app are not controlled by the app.
             </Text>
             {
               <SheetAction
@@ -322,7 +349,9 @@ export default function DataManager({ profile, doses, weights, onClose, onRefres
             ) : (
               <>
                 {field('Local date and time (YYYY-MM-DD HH:mm)', time, setTime)}
-                <Text>Uses your device’s current time zone. Dates in the future are not accepted.</Text>
+                <Text>
+                  Uses your device’s current time zone. Dates in the future are not accepted.
+                </Text>
               </>
             )}
             {<SheetAction busy={busy} label={busy ? 'Working…' : 'Save record'} onPress={save} />}

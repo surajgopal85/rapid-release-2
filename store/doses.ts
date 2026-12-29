@@ -6,14 +6,14 @@ import { validSite } from '../lib/injectionSites';
 export type Dose = MedicationIdentity & { id: number; doseMg: number; takenAt: string; site: string | null };
 export type DoseInput = Omit<Dose, 'id' | 'site'> & {site?: string | null};
 
-function validate(input: DoseInput) {
+export function validateDose(input: DoseInput) {
   if (!isPositiveFinite(input.doseMg)) throw new Error('Invalid dose record');
   assertRecordedTime(input.takenAt);
   assertIdentity(input);
   if (!validSite(input.site,input.form)) throw new Error('Invalid recorded site');
 }
 export async function logDose(input: DoseInput, expectedLatestId?: number | null) {
-  validate(input);
+  validateDose(input);
   if (!input.medication || !input.form || !input.brand) throw new Error('Medication identity required');
   const db = await getDb();
   // Quick logging must still be based on the history the user saw.
@@ -28,7 +28,7 @@ export async function logDose(input: DoseInput, expectedLatestId?: number | null
   return result.lastInsertRowId;
 }
 export async function updateDose(id: number, input: DoseInput) {
-  validate(input);
+  validateDose(input);
   const db = await getDb();
   const result = await db.runAsync(
     'UPDATE doses SET doseMg=?,takenAt=?,medication=?,form=?,brand=?,site=? WHERE id=?',

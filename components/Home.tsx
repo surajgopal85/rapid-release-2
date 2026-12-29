@@ -1,3 +1,10 @@
+import Nourish from './Nourish';
+import {loadFood} from '../store/nourish';
+import {fresh} from '../lib/nourish';
+import DeviceTools from './DeviceTools';
+import { nativeJournal } from '../lib/nativeJournal';
+import JournalReview from './JournalReview';
+import SiteMap from './SiteMap';
 import Activity from './Activity';
 import WeekStory from './WeekStory';
 import { Dashboard, symbols, Landscape, Metric, type Panel } from './Dashboard';
@@ -24,6 +31,21 @@ import type { InventoryItem, Section } from '../lib/organization';
 
 export default function Home({ onReset }: { onReset: () => void }) {
   const [tab, setTab] = useState<Panel>('Today');
+  useEffect(() => {
+    const open = (url: string | null | undefined) => {
+      if (url === 'glp1journal://journal') setTab('Journal');
+      if (url === 'glp1journal://log') setTab('Log');
+      if (url === 'glp1journal://progress') setTab('Progress');
+    };
+    void Linking.getInitialURL()
+      .then(open)
+      .catch(() => {});
+    const subscription = Linking.addEventListener('url', (e) => {
+      if (!doseLock.current && !confirming.current) open(e.url);
+    });
+    return () => subscription.remove();
+  }, []);
+  const [food,setFood]=useState(fresh);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [doses, setDoses] = useState<Dose[]>([]);
   const [weights, setWeights] = useState<WeightRow[]>([]);
@@ -42,8 +64,10 @@ export default function Home({ onReset }: { onReset: () => void }) {
   const [reviewed, setReviewed] = useState(false);
   const doseLock = useRef(false);
   const [confirmDose, setConfirmDose] = useState(false);
+  const confirming = useRef(false);
+  confirming.current = confirmDose;
+  const [editPlan, setEditPlan] = useState(false);
   const [site, setSite] = useState<string | null>(null);
-  const [allCheckins, setAllCheckins] = useState(false);
   const [saved, setSaved] = useState(false);
   const [savingDose, setSavingDose] = useState(false);
   const [error, setError] = useState('');
@@ -56,6 +80,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
     const nextCheckins = await loadCheckIns();
     const nextInventory = await loadInventory();
     const nextHidden = await loadHiddenSections();
+    setFood(await loadFood());
     setInventory(nextInventory);
     setHidden(nextHidden);
     setCheckins(nextCheckins);
@@ -121,6 +146,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
         await refresh();
         setTab('Today');
         setSaved(true);
+        void nativeJournal?.feedback().catch(() => {});
       } catch {
         setNeedsReload(true);
         setError('Dose saved. Refresh history before logging again.');
@@ -269,6 +295,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
               {supportsSite(profile.form) && (
                 <View style={styles.card}>
                   <Text style={styles.sectionTitle}>Recorded injection site (optional)</Text>
+                  <SiteMap site={site} choose={setSite} disabled={savingDose} doses={doses} />
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {INJECTION_SITES.map((s) => (
                       <Pressable
@@ -356,6 +383,10 @@ export default function Home({ onReset }: { onReset: () => void }) {
         </Pressable>
       )}
 
+      {(isToday || isHistory) && !locked && (
+        <Nourish profile={profile} doses={doses} checks={checkins} history={isHistory}
+          food={food} update={setFood} checkIn={()=>setCheckin({entry:today})}/>
+      )}
       {isToday && !locked && !hidden.includes('review') && (
         <Activity
           entries={[
@@ -409,6 +440,14 @@ export default function Home({ onReset }: { onReset: () => void }) {
         </>
       )}
       {isHistory && (
+        <JournalReview
+          entries={checkins}
+          weights={weights}
+          maintain={profile.goal === 'Maintain weight'}
+          edit={(entry) => setCheckin({ entry })}
+        />
+      )}
+      {isHistory && (
         <>
           {doses.length > 0 && (
             <View style={journal.card}>
@@ -459,14 +498,16 @@ export default function Home({ onReset }: { onReset: () => void }) {
           <Text style={styles.sectionTitle}>
             {today ? 'Check-in recorded' : 'How are you feeling?'}
           </Text>
-          <Text style={styles.body}>
-            Appetite, energy, symptoms, water, protein, waist and notes.
-          </Text>
+          <Text style={styles.body}>Water, nutrition, sleep, mood, symptoms and notes.</Text>
           {today && (
             <Text style={styles.body}>
               {[
                 today.waterMl != null && today.waterMl + ' mL water',
                 today.proteinG != null && today.proteinG + ' g protein',
+                today.fiberG != null && today.fiberG + ' g fiber',
+                today.calories != null && today.calories + ' kcal',
+                today.sleepHours != null && today.sleepHours + ' h sleep',
+                today.mood != null && 'Mood ' + today.mood + '/5',
                 today.waistCm != null && today.waistCm + ' cm waist',
               ]
                 .filter(Boolean)
@@ -482,30 +523,6 @@ export default function Home({ onReset }: { onReset: () => void }) {
               {today ? 'Edit today’s check-in' : 'Start check-in'}
             </Text>
           </Pressable>
-
-          {isHistory && (
-            <>
-              {checkins.length > (today ? 8 : 7) && (
-                <Pressable onPress={() => setAllCheckins((v) => !v)}>
-                  <Text style={styles.link}>
-                    {allCheckins ? 'Show recent check-ins' : 'Show all check-ins'}
-                  </Text>
-                </Pressable>
-              )}
-              {checkins
-                .filter((c) => c.day !== localDay())
-                .slice(0, allCheckins ? undefined : 7)
-                .map((c) => (
-                  <Pressable
-                    key={c.day}
-                    onPress={() => setCheckin({ entry: c })}
-                    disabled={savingDose || confirmDose || showWeightEntry}
-                  >
-                    <Text style={styles.row}>{c.day} · Review or edit</Text>
-                  </Pressable>
-                ))}
-            </>
-          )}
         </View>
       )}
 
@@ -547,6 +564,56 @@ export default function Home({ onReset }: { onReset: () => void }) {
         </View>
       )}
 
+      {isYou && (
+        <DeviceTools
+          refresh={refresh}
+          empty={!food.logs.length && !weights.length && !doses.length && !checkins.length && !inventory.length}
+        />
+      )}
+      {isYou && (
+        <View style={journal.card}>
+          <Text style={journal.label}>CURRENT PLAN</Text>
+          <Text style={journal.heading}>
+            {profile.brand} · {profile.doseMg} mg
+          </Text>
+          <Text style={journal.body}>
+            {profile.form} · {profile.scheduleDay} · {profile.goal}
+          </Text>
+          <Text style={journal.body}>
+            Changes apply to future entries. Previous records and reminders stay as saved.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={savingDose || confirmDose}
+            onPress={() => {
+              setEditPlan(true);
+              setShowData(true);
+            }}
+          >
+            <Text style={journal.link}>Edit medication &amp; schedule</Text>
+          </Pressable>
+          {doses.length > 0 && (
+            <Text style={journal.label}>RECORDED CHANGES · MOST RECENT FIRST</Text>
+          )}
+          {doses
+            .filter((d, i) => {
+              const prev = doses[i + 1];
+              return (
+                !prev ||
+                prev.brand !== d.brand ||
+                prev.form !== d.form ||
+                prev.doseMg !== d.doseMg ||
+                prev.medication !== d.medication
+              );
+            })
+            .slice(0, 5)
+            .map((d) => (
+              <Text key={d.id} style={journal.body}>
+                {new Date(d.takenAt).toLocaleDateString()} · {d.brand ?? 'Unknown'} · {d.doseMg} mg
+              </Text>
+            ))}
+        </View>
+      )}
       {(isYou || (isToday && !hidden.includes('inventory') && !locked)) && (
         <View style={styles.card}>
           <Text style={styles.eyebrow}>YOUR SUPPLIES</Text>
@@ -640,7 +707,11 @@ export default function Home({ onReset }: { onReset: () => void }) {
           profile={profile}
           doses={doses}
           weights={weights}
-          onClose={() => setShowData(false)}
+          startInPlan={editPlan}
+          onClose={() => {
+            setEditPlan(false);
+            setShowData(false);
+          }}
           onRefresh={refresh}
           onReset={onReset}
         />

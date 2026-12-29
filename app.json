@@ -7,7 +7,13 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "entitlements": {
+        "com.apple.developer.healthkit": true
+      },
+      "infoPlist": {
+        "NSHealthShareUsageDescription": "Read your latest weight so you can review it before adding it to your journal."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -24,7 +30,9 @@
     "plugins": [
       "expo-sqlite",
       "expo-sharing",
-      "expo-notifications"
-    ]
+      "expo-notifications",
+      "./plugins/withJournal"
+    ],
+    "scheme": "glp1journal"
   }
 }
