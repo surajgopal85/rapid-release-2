@@ -29,7 +29,8 @@ import OrganizationSheet from './OrganizationSheet';
 import { loadInventory, loadHiddenSections } from '../store/organization';
 import type { InventoryItem, Section } from '../lib/organization';
 
-export default function Home({ onReset }: { onReset: () => void }) {
+export default function Home({ onReset, onPreview }: { onReset: () => void; onPreview?: () => void }) {
+  const [mealRequest, requestMeal] = useState(0);
   const [tab, setTab] = useState<Panel>('Today');
   useEffect(() => {
     const open = (url: string | null | undefined) => {
@@ -180,6 +181,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
   );
   return (
     <Dashboard
+      openMeals={() => requestMeal(n => n + 1)}
       actions={[
         {
           title: 'Medication',
@@ -202,6 +204,15 @@ export default function Home({ onReset }: { onReset: () => void }) {
           run: () => setShowWeightEntry(true),
         },
         {
+          title: 'Meal',
+          detail: 'Explore Nourish and log a dish',
+          icon: symbols.meal,
+          run: () => {
+            setTab('Today');
+            requestMeal(n => n + 1);
+          },
+        },
+        {
           title: 'Daily check-in',
           detail: 'Symptoms, water, protein, waist and notes',
           icon: symbols.check,
@@ -221,6 +232,13 @@ export default function Home({ onReset }: { onReset: () => void }) {
       }}
       locked={locked || showData || showWeightEntry || !!checkin || !!organization}
     >
+      {__DEV__ && isYou && onPreview && (
+        <Pressable accessibilityRole="button" style={journal.card} onPress={onPreview}>
+          <Text style={journal.label}>DEVELOPMENT</Text>
+          <Text style={journal.heading}>Try the sample journal →</Text>
+          <Text style={journal.body}>Test records stay on this device. Reload to return to full access.</Text>
+        </Pressable>
+      )}
       {isToday && saved && !locked && (
         <Pressable
           accessibilityRole="button"
@@ -384,7 +402,7 @@ export default function Home({ onReset }: { onReset: () => void }) {
       )}
 
       {(isToday || isHistory) && !locked && (
-        <Nourish profile={profile} doses={doses} checks={checkins} history={isHistory}
+        <Nourish request={mealRequest} consume={requestMeal} profile={profile} doses={doses} checks={checkins} history={isHistory}
           food={food} update={setFood} checkIn={()=>setCheckin({entry:today})}/>
       )}
       {isToday && !locked && !hidden.includes('review') && (

@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Image,Modal,Pressable,ScrollView,Text,View} from 'react-native';
 import {journal as j,pine} from './JournalDesign';
 import {groups,cycle,ingredients,meals,suggestions,type FoodState,type MealLog} from '../lib/nourish';
@@ -9,12 +9,13 @@ import {localDay,type CheckIn} from '../store/checkins';
 
 type Page='Ideas'|'My meals'|'Groceries'|'Filters';
 type Props = {
+  sample?:Date; request:number; consume:(n:number)=>void;
   profile:Profile; doses:Dose[]; checks:CheckIn[]; history:boolean;
   food:FoodState; update:(value:FoodState)=>void; checkIn:()=>void;
 };
 const toggle=(list:string[],v:string)=>list.includes(v)?list.filter(s=>s!==v):[...list,v];
 
-export default function Nourish({profile,doses,checks,history,food:f,update,checkIn}:Props) {
+export default function Nourish({request,consume,sample,profile,doses,checks,history,food:f,update,checkIn}:Props) {
   const [page,setPage]=useState<Page|null>(null);
   const [index,setIndex]=useState(0);
   const [busy,setBusy]=useState(false);
@@ -22,7 +23,10 @@ export default function Nourish({profile,doses,checks,history,food:f,update,chec
   const [onlySaved,setOnlySaved]=useState(false);
   const [limit,setLimit]=useState(10);
   const lock=useRef(false);
-  const day=localDay(), today=checks.find(c=>c.day===day);
+  useEffect(()=>{
+    if(request){setPage(f.ready?'Ideas':'Filters');consume(0)}
+  },[request,consume,f.ready]);
+  const day=localDay(sample), today=checks.find(c=>c.day===day);
   const pattern=cycle(profile,doses,checks,day);
   const options=suggestions(f,day,today,pattern);
   const filtered=onlySaved?options.filter(m=>f.favorites.includes(m.name)):options;
@@ -38,7 +42,7 @@ export default function Nourish({profile,doses,checks,history,food:f,update,chec
     lock.current=true;setBusy(true);setError('');
     const value={...f,...patch};
     try {
-      await saveFood(value);
+      if(!sample) await saveFood(value);
       update(value);
       if(next)setPage(next);
     } catch {
@@ -68,7 +72,7 @@ export default function Nourish({profile,doses,checks,history,food:f,update,chec
     if(entries.length<3)return null;
     return <Text key={k} style={j.body}>You rated {k} low on {low} of {entries.length} previous day {pattern.day} check-ins at this dose.</Text>;
   }).filter(Boolean);
-  const start=new Date();
+  const start=sample ? new Date(sample) : new Date();
   start.setDate(start.getDate()-6);
   const week=f.logs.filter(l=>l.day>=localDay(start)&&l.day<=day);
   const positive=week.filter(l=>l.rating==='Good fit');
@@ -104,7 +108,7 @@ export default function Nourish({profile,doses,checks,history,food:f,update,chec
       <Text style={j.body}>Low means 1 or 2 out of 5. These observations don’t explain what caused the changes.</Text>
     </View>:null}
     <View style={j.row}>
-      {button(history?'Review meals':f.ready?'Explore meals':'Set food preferences',
+      {button(history?'Review meals':f.ready?'Explore meals':'Find meal ideas',
         ()=>open(history?'My meals':f.ready?'Ideas':'Filters'),true)}
       {!history&&button(today?'Update check-in':'Check in',checkIn)}
     </View>
@@ -113,6 +117,7 @@ export default function Nourish({profile,doses,checks,history,food:f,update,chec
         <View style={[j.row,{justifyContent:'space-between'}]}>
           <Text style={j.title}>Nourish</Text>{button('Done',()=>open(null))}
         </View>
+        {sample&&<Text style={j.body}>Sample meals · Changes aren’t saved</Text>}
         <View style={j.row}>{(['Ideas','My meals','Groceries','Filters'] as const).map(p=>button(p,()=>open(p),page===p))}</View>
         {!!error&&<Text accessibilityRole="alert" style={j.body}>{error}</Text>}
         {page==='Filters'&&<>
@@ -144,7 +149,7 @@ export default function Nourish({profile,doses,checks,history,food:f,update,chec
             </View>
             {f.logs.some(l=>l.day===day&&l.name===current.name)?
               button('Logged today · rate meal',()=>open('My meals'),true):
-              button('I ate this today',()=>void save({logs:[{day:localDay(),name:current.name,rating:null,energy:null},...f.logs]},'My meals'),true)}
+              button('I ate this today',()=>void save({logs:[{day,name:current.name,rating:null,energy:null},...f.logs]},'My meals'),true)}
             <Text style={j.body}>One entry per dish each day. Enter daily nutrition totals separately in your check-in.</Text>
           </View>:<>
             <Text style={j.body}>{f.ready?'No matches. Try changing your preferences or favorites.':'Review exclusions before viewing meals.'}</Text>

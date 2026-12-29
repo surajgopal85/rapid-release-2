@@ -65,7 +65,10 @@ export default function Archive({
         editing.
       </Text>
       {<ArchiveAction busy={busy} label={'See subscription plans'} onPress={onSubscribe} />}
-      {<ArchiveAction busy={busy} label={'Explore the sample journal'} onPress={onPreview} />}
+      <Pressable disabled={busy} accessibilityRole="button" onPress={onPreview}
+        style={{backgroundColor:'#FFBF86', borderRadius:16, padding:16, alignItems:'center'}}>
+        <Text style={{fontWeight:'700',color:'#103D34'}}>Explore Today · Sample journal →</Text>
+      </Pressable>
       {!!notice && <Text style={s.notice}>{notice}</Text>}
       {
         <ArchiveAction

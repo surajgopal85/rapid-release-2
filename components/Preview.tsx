@@ -1,3 +1,5 @@
+import Nourish from './Nourish';
+import { fresh } from '../lib/nourish';
 import Activity from './Activity';
 import WeekStory from './WeekStory';
 import { Dashboard, symbols, Landscape, Metric, type Panel } from './Dashboard';
@@ -12,13 +14,17 @@ const sample = [185, 183.6, 184, 182.7].map((weightLb, i) => ({
   loggedAt: new Date(2026, 9, 1 + i * 7, 12).toISOString(),
 }));
 export default function Preview({
+  onTest,
   onSubscribe,
   onArchive,
 }: {
+  onTest?: () => void;
   onSubscribe: () => void;
   onArchive?: () => void;
 }) {
+  const [mealRequest, requestMeal] = useState(0);
   const [tab, setTab] = useState<Panel>('Today');
+  const [food,setFood] = useState(fresh);
   const [logged, setLogged] = useState(false);
   const [weighed, setWeighed] = useState(false);
   const [energy, setEnergy] = useState('');
@@ -50,6 +56,7 @@ export default function Preview({
   ];
   return (
     <Dashboard
+      openMeals={() => requestMeal(n => n + 1)}
       actions={[
         {
           title: logged ? 'Undo sample dose' : 'Log a sample dose',
@@ -70,6 +77,15 @@ export default function Preview({
           },
         },
         {
+          title: 'Meal',
+          detail: 'Explore Nourish and log a dish',
+          icon: symbols.meal,
+          run: () => {
+            setTab('Today');
+            requestMeal(n => n + 1);
+          },
+        },
+        {
           title: 'Daily check-in',
           detail: 'Try an energy rating',
           icon: symbols.check,
@@ -80,6 +96,16 @@ export default function Preview({
       select={setTab}
       sample
     >
+      {tab === 'Today' && onArchive && (
+        <Pressable accessibilityRole="button" style={s.card} onPress={onArchive}>
+          <Text style={s.link}>My records · View or export →</Text>
+        </Pressable>
+      )}
+      {__DEV__ && tab === 'You' && onTest && (
+        <Pressable accessibilityRole="button" style={s.card} onPress={onTest}>
+          <Text style={s.link}>Return to full development access →</Text>
+        </Pressable>
+      )}
       {tab === 'Today' && (
         <>
           <Landscape
@@ -99,6 +125,11 @@ export default function Preview({
               </Text>
             </Pressable>
           </Landscape>
+          <Nourish sample={now} request={mealRequest} consume={requestMeal} history={false}
+            profile={{brand:'Sample', medication:'Sample', form:'Weekly shot', doseMg:1,
+              startWeightLb:185, goal:'', scheduleDay:'Monday'}}
+            doses={doses.map((d,id)=>({...d,id,site:null,doseMg:1,brand:'Sample',medication:'Sample',form:'Weekly shot'}))}
+            checks={checks.map(c=>({...c,notes:'',recordedAt:now.toISOString()}))} food={food} update={setFood} checkIn={()=>setTab('Log')}/>
           <View style={s.row}>
             <Metric
               trend={weights.map((w) => w.weightLb)}
@@ -196,6 +227,7 @@ export default function Preview({
             style={p.link}
             accessibilityRole="button"
             onPress={() => {
+              setFood(fresh());
               setLogged(false);
               setWeighed(false);
               setEnergy('');

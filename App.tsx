@@ -23,13 +23,13 @@ export default function App() {
     const p = await loadProfile();
     setProfile(!!p);
     setError(false);
-    if (p) setScreen('archive');
+    setScreen('preview');
   }, []);
   useEffect(() => {
     void loadProfile()
       .then((p) => {
         setProfile(!!p);
-        if (p) setScreen('archive');
+        setScreen('preview');
       })
       .catch(() => setError(true));
   }, []);
@@ -94,7 +94,8 @@ export default function App() {
       if (installed) Purchases.removeCustomerInfoUpdateListener(listener);
     };
   }, [onInfo]);
-  const active = hasPremium(info, clock);
+  const [testFull, setTestFull] = useState(true);
+  const active = hasPremium(info, clock) || (__DEV__ && testFull);
   const reset = () => {
     setProfile(false);
     setScreen('preview');
@@ -124,12 +125,15 @@ export default function App() {
     );
   if (active)
     return profile ? (
-      <Home onReset={reset} />
+      <Home onReset={reset} onPreview={__DEV__ ? () => {
+        setScreen('preview');
+        setTestFull(false);
+      } : undefined} />
     ) : (
       <Onboarding
         onComplete={() => {
           setProfile(true);
-          setScreen('archive');
+          setScreen('preview');
         }}
       />
     );
@@ -145,6 +149,7 @@ export default function App() {
     );
   return (
     <Preview
+      onTest={__DEV__ ? () => setTestFull(true) : undefined}
       onSubscribe={() => subscribe('preview')}
       onArchive={profile ? () => setScreen('archive') : undefined}
     />
