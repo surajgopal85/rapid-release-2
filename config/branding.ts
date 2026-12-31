@@ -1,4 +1,4 @@
-export const BRAND = { appName: 'Dayrise', primaryColor: '#176B55' };
+export const BRAND = { appName: 'Ciraya', primaryColor: '#176B55' };
 export const PRICING = { entitlement: 'premium' };
 // Only public, platform-specific RevenueCat SDK keys belong in Expo public env.
 export const REVENUECAT_IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '';
