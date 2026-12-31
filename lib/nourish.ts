@@ -109,11 +109,21 @@ export function cycle(profile:Profile,doses:Dose[],checks:CheckIn[],day:string) 
   const observed=samples.filter(c=>c.appetite!=null);
   return {day:gap+1,samples,observed:observed.length,low:observed.filter(c=>(c.appetite??5)<=2).length};
 }
-export function suggestions(f:FoodState,day:string,today?:CheckIn,pattern?:ReturnType<typeof cycle>) {
-  if(!f.ready) return [];
+export function mealContext(today?:CheckIn,pattern?:ReturnType<typeof cycle>) {
   const light=today?.symptoms.includes('Nausea') || (today?.appetite!=null ? today.appetite<=2 :
     !!pattern && pattern.observed>=3 && pattern.low/pattern.observed>=.75);
   const easy=(today?.energy??5)<=2 || (today?.mood??5)<=2;
+  const fromHistory = light && !today?.symptoms.includes('Nausea') && today?.appetite == null;
+  const reason = fromHistory
+    ? 'You often logged low appetite on this day of your shot week. Smaller plates get priority.'
+    : light ? 'Your check-in puts smaller plates first.'
+    : easy ? 'Your energy or mood check-in puts five-minute ideas first.'
+    : '';
+  return {light,easy,reason};
+}
+export function suggestions(f:FoodState,day:string,today?:CheckIn,pattern?:ReturnType<typeof cycle>) {
+  if(!f.ready) return [];
+  const {light,easy}=mealContext(today,pattern);
   const ratings = new Map<string,MealLog>();
   for(const l of f.logs) if(l.rating && (ratings.get(l.name)?.day??'')<l.day) ratings.set(l.name,l);
   const rank=(m:typeof meals[number]) =>

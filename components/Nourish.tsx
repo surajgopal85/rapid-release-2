@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Image,Modal,Pressable,ScrollView,Text,View} from 'react-native';
 import {journal as j,pine} from './JournalDesign';
-import {groups,cycle,ingredients,meals,suggestions,type FoodState,type MealLog} from '../lib/nourish';
+import {groups,cycle,mealContext,ingredients,meals,suggestions,type FoodState,type MealLog} from '../lib/nourish';
 import {saveFood} from '../store/nourish';
 import type {Profile} from '../store/profile';
 import type {Dose} from '../store/doses';
@@ -78,7 +78,8 @@ export default function Nourish({request,consume,sample,profile,doses,checks,his
   const positive=week.filter(l=>l.rating==='Good fit');
   const rated=week.filter(l=>l.rating);
   const energy=week.filter(l=>l.energy);
-  const lead=today?.symptoms.includes('Nausea')||(today?.appetite??5)<=2?'Something small':
+  const {light,reason}=mealContext(today,pattern);
+  const lead=light?'Something small':
     (today?.energy??5)<=2||(today?.mood??5)<=2?'Keep it simple':'What sounds good?';
   const detail=!f.ready?'Choose ingredients to skip, then explore ideas that fit your day.':
     current?current.name+' · '+current.minutes+' min':'Adjust your filters to see more ideas.';
@@ -132,6 +133,7 @@ export default function Nourish({request,consume,sample,profile,doses,checks,his
         {page==='Ideas'&&<>
           <Text style={j.heading}>{lead}</Text>
           {pattern&&<Text style={j.body}>Day {pattern.day} of your week, counting your logged shot as day 1. Today’s check-in takes priority.</Text>}
+          {!!reason && <Text style={j.body}>{reason}</Text>}
           {insight?.[0]}
           {today?.symptoms.includes('Nausea')&&<Text style={j.body}>Pick what feels manageable. Contact your care team for persistent symptoms. Seek urgent care if you can’t keep fluids down.</Text>}
           {button('Favorites only',()=>{setOnlySaved(!onlySaved);setIndex(0)},onlySaved)}

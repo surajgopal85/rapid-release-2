@@ -148,7 +148,7 @@ export function Dashboard({
           { paddingTop: 66, paddingBottom: 30, width: '100%', maxWidth: 680, alignSelf: 'center' },
         ]}
       >
-        <Masthead tag={__DEV__ ? (sample ? '14.1 · SAMPLE' : '14.1 · DEV') : sample ? 'SAMPLE' : 'MY JOURNAL'} />
+        <Masthead tag={__DEV__ ? (sample ? '15 · SAMPLE' : '15 · DEV') : sample ? 'SAMPLE' : 'MY JOURNAL'} />
         <View style={{ gap: 3 }}>
           <Text accessibilityRole="header" style={j.title}>
             {panel === 'Log' ? 'New entry' : panel}
