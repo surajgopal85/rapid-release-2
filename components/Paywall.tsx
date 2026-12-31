@@ -104,9 +104,9 @@ export default function Paywall({ ready, onInfo, onBack }: Props) {
       </Pressable>
       <View style={journal.hero}>
         <View style={{ padding: 21, paddingBottom: 0, gap: 10 }}>
-          <Text style={[journal.label, { color: '#C4E4D2' }]}>DAYRISE  /  PREMIUM</Text>
+          <Text style={[journal.label, { color: '#C4E4D2' }]}>CIRAYA PLUS</Text>
           <Text accessibilityRole="header" style={[journal.title, { color: 'white', fontSize: 30 }]}>
-            Your week, from shot to supper
+            Find your rhythm. Feel like yourself.
           </Text>
           <Text style={[journal.body, { color: 'white' }]}>
             Log medication and see how your appetite, mood and energy change. Explore meal ideas with Nourish and bring a weekly summary to your next visit.

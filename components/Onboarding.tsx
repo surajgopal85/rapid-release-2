@@ -160,7 +160,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
       {step === 3 && (
         <>
           <Text style={styles.title}>Your dose and schedule</Text>
-          <Text style={journal.body}>Enter your prescribed dose. Dayrise records your plan and doesn’t recommend dose changes.</Text>
+          <Text style={journal.body}>Enter your prescribed dose. Ciraya records your plan and doesn’t recommend dose changes.</Text>
           <TextInput
             style={styles.input}
             placeholder="Dose in mg (e.g. 0.5)"
