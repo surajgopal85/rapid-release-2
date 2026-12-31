@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cycle,suggestions,fresh,ingredients,meals,groups,validateFood} from '../lib/nourish.ts';
+import {mealContext,cycle,suggestions,fresh,ingredients,meals,groups,validateFood} from '../lib/nourish.ts';
 const profile={form:'Weekly shot',medication:'A',brand:'B',doseMg:1};
 const doses=[25,18,11,4].map(n=>({...profile,takenAt:new Date(2026,9,n,9).toISOString()}));
 const day='2026-10-27';
@@ -38,4 +38,16 @@ test('current check-in overrides history and discomfort overrides favorites',()=
   assert.ok(!suggestions({...f,logs:[log]},day).includes(full));
   assert.throws(()=>validateFood({...f,logs:[log,log]}));
   assert.throws(()=>validateFood({...f,logs:[{...log,day:'2026-02-30'}]}));
+});
+test('meal explanation follows shot history until today overrides it',()=>{
+  const pattern=cycle(profile,doses,checks,day);
+  assert.match(mealContext(undefined,pattern).reason,/shot week/);
+  const today={appetite:4,energy:1,symptoms:[]};
+  const result=mealContext(today,pattern);
+  assert.equal(result.light,false);
+  assert.match(result.reason,/five-minute/);
+  assert.ok(suggestions(food,day,today,pattern)[0].minutes<=5);
+});
+test('sparse history does not imply a recurring pattern',()=>{
+  assert.equal(mealContext(undefined,cycle(profile,doses,checks.slice(0,2),day)).reason,'');
 });

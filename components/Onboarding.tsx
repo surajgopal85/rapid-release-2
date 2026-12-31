@@ -136,6 +136,9 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
       {step === 0 && (
         <>
           <Text style={styles.title}>Which medication are you on?</Text>
+          <Text style={[journal.body, {marginBottom:16}]}>
+            Use the name on your prescription. Your plan sets up your journal. You can change it later.
+          </Text>
           {chips(MEDS, setMedication)}
         </>
       )}
@@ -157,6 +160,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
       {step === 3 && (
         <>
           <Text style={styles.title}>Your dose and schedule</Text>
+          <Text style={journal.body}>Enter your prescribed dose. Dayrise records your plan and doesn’t recommend dose changes.</Text>
           <TextInput
             style={styles.input}
             placeholder="Dose in mg (e.g. 0.5)"

@@ -47,7 +47,7 @@ export function Masthead({ tag }: { tag: string }) {
         <Path d="M8 18 A9 9 0 0 1 26 18 Z" fill="#FFBF86" />
         <Path d="M7 21 H27 M11 25 H23" stroke="#BCE1C7" strokeWidth={1.8} strokeLinecap="round" />
       </Svg>
-      <Text style={{ fontFamily: serif, color: ink, fontSize: 20, flexGrow: 1 }}>GLP-1 Tracker</Text>
+      <Text style={{ fontFamily: serif, color: ink, fontSize: 20, flexGrow: 1 }}>Dayrise</Text>
       <Text style={journal.label}>{tag}</Text>
     </View>
   );

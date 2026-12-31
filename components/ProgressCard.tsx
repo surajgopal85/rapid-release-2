@@ -194,7 +194,7 @@ export default function ProgressCard({
               )}
             </>
           ) : (
-            <Text style={j.body}>One weigh-in in this period. Two are needed for a trend.</Text>
+            <Text style={j.body}>Your first point is on the chart. Your next weigh-in in this period will connect the two.</Text>
           )}
         </>
       )}

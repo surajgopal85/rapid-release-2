@@ -28,8 +28,8 @@ export default function Paywall({ ready, onInfo, onBack }: Props) {
       try {
         const current = (await Purchases.getOfferings()).current;
         const list: Offer[] = [];
-        if (current?.annual) list.push({ pkg: current.annual, period: 'year', trialDays: null });
-        if (current?.monthly) list.push({ pkg: current.monthly, period: 'month', trialDays: null });
+        if (current?.annual?.product.subscriptionPeriod === 'P1Y') list.push({ pkg: current.annual, period: 'year', trialDays: null });
+        if (current?.monthly?.product.subscriptionPeriod === 'P1M') list.push({ pkg: current.monthly, period: 'month', trialDays: null });
         if (list.length) {
           try {
             const status = await Purchases.checkTrialOrIntroductoryPriceEligibility(
@@ -104,18 +104,25 @@ export default function Paywall({ ready, onInfo, onBack }: Props) {
       </Pressable>
       <View style={journal.hero}>
         <View style={{ padding: 21, paddingBottom: 0, gap: 10 }}>
-          <Text style={[journal.label, { color: '#C4E4D2' }]}>GLP-1 TRACKER</Text>
+          <Text style={[journal.label, { color: '#C4E4D2' }]}>DAYRISE  /  PREMIUM</Text>
           <Text accessibilityRole="header" style={[journal.title, { color: 'white', fontSize: 30 }]}>
-            Your personal journal
+            Your week, from shot to supper
           </Text>
           <Text style={[journal.body, { color: 'white' }]}>
-            Record doses, weight and daily check-ins. Review your week and prepare a summary for your
-            next appointment.
+            Log medication and see how your appetite, mood and energy change. Explore meal ideas with Nourish and bring a weekly summary to your next visit.
           </Text>
         </View>
         <Horizon />
       </View>
       <Text style={journal.heading}>Choose a plan</Text>
+      {__DEV__ && !ready && (
+        <View style={journal.card}>
+          <Text style={journal.label}>DESIGN PREVIEW · US PRICES · NO PURCHASE</Text>
+          <Text style={s.price}>$39.99 / year</Text>
+          <Text style={s.body}>7 days free for eligible new subscribers, then $39.99 per year.</Text>
+          <Text style={s.price}>$5.99 / month</Text>
+        </View>
+      )}
       {loading && <Text style={s.body}>Loading current App Store prices…</Text>}
       {!ready && (
         <Text style={s.notice}>
@@ -157,7 +164,7 @@ export default function Paywall({ ready, onInfo, onBack }: Props) {
             style={[journal.primary, (!validPolicies || busy) && { opacity: 0.5 }]}
           >
             <Text style={s.white}>
-              {busy ? 'Working…' : current.trialDays ? 'Start free trial' : 'Continue to subscription'}
+              {busy ? 'Working…' : current.trialDays ? 'Start 7-day free trial' : current.period === 'year' ? 'Continue with annual' : 'Continue with monthly'}
             </Text>
           </Pressable>
           <Text style={s.body}>

@@ -28,6 +28,8 @@ export default function CheckInSheet({
       entry?.sleepHours,
     ].map((v) => String(v ?? '')),
   );
+  const filled = values.filter(v => v.trim() !== '').length;
+  const [expanded, setExpanded] = useState(filled > 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -68,6 +70,7 @@ export default function CheckInSheet({
       waistCm === 0 ||
       (sleepHours ?? 0) > 24
     ) {
+      setExpanded(true);
       setError('Use numbers only, a positive waist measurement and up to 24 hours of sleep.');
       return;
     }
@@ -152,7 +155,13 @@ export default function CheckInSheet({
           ))}
         </View>
         <View style={j.card}>
-          <Text style={j.heading}>Daily totals & measurements</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{expanded}}
+            disabled={busy} onPress={() => setExpanded(!expanded)}
+            style={{gap:6,minHeight:48}}>
+            <Text style={j.heading}>Daily totals & measurements</Text>
+            <Text style={j.link}>{expanded ? '− Hide details' : '+ Add details'} · {filled ? filled + ' of 6 entered' : 'Optional'}</Text>
+          </Pressable>
+          {expanded && <>
           <Text style={j.body}>
             Optional · Enter the full day’s totals. Leave unknown values blank.
           </Text>
@@ -205,6 +214,7 @@ export default function CheckInSheet({
               )}
             </View>
           ))}
+          </>}
         </View>
         <Text style={s.label}>Notes (optional)</Text>
         <TextInput
