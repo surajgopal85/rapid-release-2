@@ -25,7 +25,7 @@
     "web": "expo start --web",
     "test": "node --experimental-strip-types --test tests/*.mjs",
     "typecheck": "tsc --noEmit",
-    "check:release": "node scripts/check-release.mjs"
+    "check:release": "node --env-file=.env --env-file-if-exists=.env.local scripts/check-release.mjs"
   },
   "private": true
 }
