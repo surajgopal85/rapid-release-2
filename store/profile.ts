@@ -1,5 +1,5 @@
 import { getDb } from './db';
-import { assertIdentity, DAYS, GOALS } from '../lib/records';
+import { assertBrand, assertIdentity, DAYS, GOALS } from '../lib/records';
 import { isPositiveFinite, validWeight } from '../lib/validation';
 
 export type Profile = {
@@ -21,6 +21,7 @@ export function validateProfile(p:Profile) {
 }
 export async function saveProfile(p: Profile) {
   validateProfile(p);
+  assertBrand(p);
   const d = await initDb();
   await d.runAsync(
     `INSERT OR REPLACE INTO profile
