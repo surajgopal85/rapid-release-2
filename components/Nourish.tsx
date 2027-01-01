@@ -21,6 +21,8 @@ export default function Nourish({request,consume,sample,profile,doses,checks,his
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [onlySaved,setOnlySaved]=useState(false);
+  const [expanded,setExpanded]=useState('');
+  const [notice,setNotice]=useState('');
   const [limit,setLimit]=useState(10);
   const lock=useRef(false);
   useEffect(()=>{
@@ -35,16 +37,17 @@ export default function Nourish({request,consume,sample,profile,doses,checks,his
   const groceries=[...new Set(choices.flatMap(m=>m.ingredients))].sort();
 
   function open(next:Page|null) {
-    if(!lock.current){setPage(next);setError('')}
+    if(!lock.current){setPage(next);setError('');setNotice('');setExpanded('')}
   }
-  async function save(patch:Partial<FoodState>,next?:Page) {
+  async function save(patch:Partial<FoodState>,next?:Page,message='',focus='') {
     if(lock.current)return;
-    lock.current=true;setBusy(true);setError('');
+    lock.current=true;setBusy(true);setError('');setNotice('');
     const value={...f,...patch};
     try {
       if(!sample) await saveFood(value);
       update(value);
-      if(next)setPage(next);
+      if(next){setPage(next);setExpanded(focus)}
+      if(!sample)setNotice(message);
     } catch {
       setError('Could not save. Please try again.');
     } finally {
@@ -84,11 +87,20 @@ export default function Nourish({request,consume,sample,profile,doses,checks,his
   const detail=!f.ready?'Choose ingredients to skip, then explore ideas that fit your day.':
     current?current.name+' · '+current.minutes+' min':'Adjust your filters to see more ideas.';
   function entry(l:MealLog) {
-    const change=(patch:Partial<MealLog>)=>void save({logs:f.logs.map(v=>v===l?{...l,...patch}:v)});
+    const key=l.day+l.name;
+    const active=expanded===key;
+    const change=(patch:Partial<MealLog>)=>void save({logs:f.logs.map(v=>v===l?{...l,...patch}:v)},undefined,'Feedback saved',key);
     const check=checks.find(c=>c.day===l.day);
     return <View key={l.day+l.name} style={j.card}>
-      <Text style={j.label}>{l.day}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{expanded:active}}
+        onPress={()=>{setExpanded(active?'':key);setNotice('')}} disabled={busy}>
+      <Text style={j.label}>{l.day===day?'TODAY':l.day}</Text>
       <Text style={j.heading}>{l.name}</Text>
+      <Text style={j.body}>{l.rating??'Unrated'}{l.energy?' · Energy '+l.energy.toLowerCase():''}</Text>
+      <Text style={j.link}>{active?'Close':l.rating||l.energy?'Review feedback':'Rate meal'}</Text>
+      </Pressable>
+      {active&&<>
+      {!!notice&&<Text accessibilityLiveRegion="polite" style={j.link}>✓ {notice}</Text>}
       {check && <Text style={j.body}>Daily check-in · Mood {check.mood??'—'}/5 · Energy {check.energy??'—'}/5</Text>}
       <Text style={j.body}>How did it sit?</Text>
       <View style={j.row}>{(['Good fit','Uncomfortable'] as const).map(v=>
@@ -98,6 +110,7 @@ export default function Nourish({request,consume,sample,profile,doses,checks,his
       <View style={j.row}>{(['Lower','Same','Higher'] as const).map(v=>
         button(v,()=>change({energy:l.energy===v?null:v}),l.energy===v))}</View>
       {button('Remove entry',()=>void save({logs:f.logs.filter(v=>v!==l)}))}
+      </>}
     </View>;
   }
   return <View style={j.card}>
@@ -111,10 +124,11 @@ export default function Nourish({request,consume,sample,profile,doses,checks,his
     <View style={j.row}>
       {button(history?'Review meals':f.ready?'Explore meals':'Find meal ideas',
         ()=>open(history?'My meals':f.ready?'Ideas':'Filters'),true)}
+      {!history&&!!f.logs.length&&button('Meals & ratings',()=>open('My meals'))}
       {!history&&button(today?'Update check-in':'Check in',checkIn)}
     </View>
     {page && <Modal visible presentationStyle="pageSheet" animationType="slide" onRequestClose={()=>open(null)}>
-      <ScrollView contentContainerStyle={j.page}>
+      <ScrollView key={page} contentContainerStyle={j.page}>
         <View style={[j.row,{justifyContent:'space-between'}]}>
           <Text style={j.title}>Nourish</Text>{button('Done',()=>open(null))}
         </View>
@@ -150,8 +164,11 @@ export default function Nourish({request,consume,sample,profile,doses,checks,his
                 ()=>void save({basket:toggle(f.basket,current.name)}))}
             </View>
             {f.logs.some(l=>l.day===day&&l.name===current.name)?
-              button('Logged today · rate meal',()=>open('My meals'),true):
-              button('I ate this today',()=>void save({logs:[{day,name:current.name,rating:null,energy:null},...f.logs]},'My meals'),true)}
+              button('Logged today · rate meal',()=>{
+                open('My meals');setExpanded(day+current.name);
+                setLimit(Math.max(limit,f.logs.findIndex(l=>l.day===day&&l.name===current.name)+1));
+              },true):
+              button('I ate this today',()=>void save({logs:[{day,name:current.name,rating:null,energy:null},...f.logs]},'My meals','Meal logged',day+current.name),true)}
             <Text style={j.body}>One entry per dish each day. Enter daily nutrition totals separately in your check-in.</Text>
           </View>:<>
             <Text style={j.body}>{f.ready?'No matches. Try changing your preferences or favorites.':'Review exclusions before viewing meals.'}</Text>
@@ -168,8 +185,8 @@ export default function Nourish({request,consume,sample,profile,doses,checks,his
           <Text style={j.heading}>Last seven days</Text>
           {!!rated.length&&<Text style={j.body}>{positive.length} of {rated.length} rated meals felt comfortable.</Text>}
           {!!energy.length&&<Text style={j.body}>You reported higher energy after {energy.filter(l=>l.energy==='Higher').length} of {energy.length} meals with energy feedback.</Text>}
-          {!week.length&&<Text style={j.body}>Log a meal from Ideas to remember what worked for you.</Text>}
-          <Text style={j.label}>ALL ENTRIES</Text>
+          {!week.length&&<Text style={j.body}>No meals logged this week. Log one from Ideas.</Text>}
+          <Text style={j.label}>MEAL HISTORY · TAP TO RATE</Text>
           {f.logs.slice(0,limit).map(entry)}
           {f.logs.length>limit&&button('Show more',()=>setLimit(limit+10))}
         </>}
