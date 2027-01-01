@@ -34,6 +34,22 @@
       "expo-notifications",
       "./plugins/withJournal"
     ],
-    "scheme": "glp1journal"
+    "scheme": "glp1journal",
+    "extra": {
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "JournalWidget",
+                  "bundleIdentifier": "com.surajgopal.glp1journal.widget"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
   }
 }
