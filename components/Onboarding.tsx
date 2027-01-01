@@ -4,7 +4,7 @@ import { ScrollView, View, Text, Pressable, TextInput, StyleSheet } from 'react-
 import { saveProfile } from '../store/profile';
 import { parsePositiveDecimal, parseWeight } from '../lib/validation';
 
-import { MEDICATIONS as MEDS, FORMS, BRANDS, DAYS, GOALS } from '../lib/records';
+import { MEDICATIONS as MEDS, FORMS, brandsFor, DAYS, GOALS } from '../lib/records';
 
 export default function Onboarding({ onComplete }: { onComplete?: () => void }) {
   const [step, setStep] = useState(0);
@@ -139,7 +139,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
           <Text style={[journal.body, {marginBottom:16}]}>
             Use the name on your prescription. Your plan sets up your journal. You can change it later.
           </Text>
-          {chips(MEDS, setMedication)}
+          {chips(MEDS, value => { setMedication(value); setBrand(''); })}
         </>
       )}
 
@@ -153,7 +153,7 @@ export default function Onboarding({ onComplete }: { onComplete?: () => void }) 
       {step === 2 && (
         <>
           <Text style={styles.title}>Which brand or source?</Text>
-          {chips(BRANDS, setBrand)}
+          {chips(brandsFor(medication), setBrand)}
         </>
       )}
 
