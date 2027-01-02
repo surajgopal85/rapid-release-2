@@ -1,6 +1,15 @@
 export const MEDICATIONS = ['Semaglutide', 'Tirzepatide', 'Other'];
 export const FORMS = ['Weekly shot', 'Daily pill', 'Compounded vial'];
 export const BRANDS = ['Ozempic', 'Wegovy', 'Mounjaro', 'Zepbound', 'Compounded', 'Telehealth', 'Other'];
+const ingredients = new Map([
+  ['Ozempic', 'Semaglutide'], ['Wegovy', 'Semaglutide'],
+  ['Mounjaro', 'Tirzepatide'], ['Zepbound', 'Tirzepatide'],
+]);
+
+export function brandsFor(medication: string) {
+  return BRANDS.filter(brand => !ingredients.has(brand) || ingredients.get(brand) === medication);
+}
+
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const GOALS = ['Lose weight', 'Maintain weight', 'Just track my doses'];
 
@@ -32,6 +41,12 @@ export function assertRecordedTime(iso: string) {
 }
 
 export type MedicationIdentity = { medication: string | null; form: string | null; brand: string | null };
+// Existing backups may contain mismatches. Keep them readable and guard new writes.
+export function assertBrand({ medication, brand }: MedicationIdentity) {
+  if (medication && brand && !brandsFor(medication).includes(brand)) {
+    throw new Error('Medication and brand do not match');
+  }
+}
 export function assertIdentity(identity: MedicationIdentity) {
   const { medication, form, brand } = identity;
   if (medication === null && form === null && brand === null) return;

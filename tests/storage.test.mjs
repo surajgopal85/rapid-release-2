@@ -305,3 +305,36 @@ test('meal feedback survives backup and export, protects occupied journals and c
   assert.equal(b.parseBackup(JSON.stringify(old)).food.ready,false);
   sql.close();
 });
+
+test('incompatible brands cannot overwrite plans or dose history', async t => {
+  const { store, sql } = journal();
+  t.after(() => sql.close());
+  const plans = store('profile');
+  const doses = store('doses');
+  const plan = { ...entry, medication: 'Semaglutide', brand: 'Wegovy',
+    startWeightLb: 150, goal: 'Maintain weight', scheduleDay: 'Monday' };
+  await plans.saveProfile(plan);
+  await doses.logDose(plan);
+  const [original] = await doses.loadDoses();
+  for (const [medication, brand] of [['Tirzepatide','Wegovy'], ['Tirzepatide','Ozempic'],
+    ['Semaglutide','Mounjaro'], ['Semaglutide','Zepbound'], ['Other','Wegovy']]) {
+    const bad = { ...plan, medication, brand };
+    await assert.rejects(plans.saveProfile(bad), /do not match/);
+    await assert.rejects(doses.logDose(bad), /do not match/);
+    await assert.rejects(doses.updateDose(original.id, bad), /do not match/);
+  }
+  assert.deepEqual(await doses.loadDoses(), [original]);
+  assert.equal((await plans.loadProfile()).medication, 'Semaglutide');
+  await plans.saveProfile({ ...plan, medication: 'Tirzepatide', brand: 'Zepbound' });
+  assert.deepEqual(await doses.loadDoses(), [original]);
+});
+
+test('editing a weigh-in keeps its original time and row', async t => {
+  const { store, sql } = journal();
+  t.after(() => sql.close());
+  const weights = store('weights');
+  await weights.logWeight(154, takenAt);
+  const [row] = await weights.loadWeights();
+  await weights.updateWeight(row.id, 154.5, row.loggedAt);
+  assert.deepEqual((await weights.loadWeights()).map(w => ({ ...w })), [{ ...row, weightLb: 154.5 }]);
+});

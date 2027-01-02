@@ -7,7 +7,7 @@ import { deleteLocalData, exportHistory } from '../store/data';
 import { INJECTION_SITES, supportsSite } from '../lib/injectionSites';
 import { parsePositiveDecimal, parseWeight } from '../lib/validation';
 import {
-  BRANDS,
+  brandsFor,
   DAYS,
   FORMS,
   GOALS,
@@ -17,6 +17,7 @@ import {
 } from '../lib/records';
 
 type Props = {
+  initialWeight?: WeightEntry;
   startInPlan?: boolean;
   profile: Profile;
   doses: Dose[];
@@ -29,6 +30,7 @@ type Mode = 'list' | 'dose' | 'weight' | 'plan' | 'reset';
 const UNKNOWN = 'Unknown (legacy)';
 
 export default function DataManager({
+  initialWeight,
   startInPlan,
   profile,
   doses,
@@ -37,11 +39,11 @@ export default function DataManager({
   onRefresh,
   onReset,
 }: Props) {
-  const [mode, setMode] = useState<Mode>(startInPlan ? 'plan' : 'list');
-  const [id, setId] = useState<number | null>(null);
-  const [value, setValue] = useState(startInPlan ? String(profile.doseMg) : '');
-  const [time, setTime] = useState('');
-  const [originalTime, setOriginalTime] = useState('');
+  const [mode, setMode] = useState<Mode>(initialWeight ? 'weight' : startInPlan ? 'plan' : 'list');
+  const [id, setId] = useState<number | null>(initialWeight?.id ?? null);
+  const [value, setValue] = useState(initialWeight ? String(initialWeight.weightLb) : startInPlan ? String(profile.doseMg) : '');
+  const [time, setTime] = useState(initialWeight ? localDateTime(initialWeight.loggedAt) : '');
+  const [originalTime, setOriginalTime] = useState(initialWeight?.loggedAt ?? '');
   const [medication, setMedication] = useState(profile.medication);
   const [form, setForm] = useState(profile.form);
   const [brand, setBrand] = useState(profile.brand);
@@ -52,6 +54,7 @@ export default function DataManager({
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const lock = useRef(false);
   const list = () => {
     if (!lock.current) {
@@ -96,12 +99,14 @@ export default function DataManager({
     setBusy(true);
     setError('');
     try {
+      setNotice('');
       await work();
       if (refresh) {
         setMode('list');
         setDeleteConfirm(false);
         try {
           await onRefresh();
+          setNotice(deleteConfirm ? 'Record deleted' : mode === 'plan' ? 'Plan saved' : 'Record saved');
         } catch {
           setError(
             'Saved, but history could not refresh. Close and reopen the app before making more changes.',
@@ -119,7 +124,14 @@ export default function DataManager({
       setBusy(false);
     }
   };
+  const brands = brandsFor(medication);
+  const needsBrand = (mode === 'plan' || mode === 'dose') &&
+    !brands.includes(brand) && !(mode === 'dose' && medication === UNKNOWN && brand === UNKNOWN);
   const save = () => {
+    if (needsBrand) {
+      setError('Choose a matching brand or source.');
+      return;
+    }
     if (mode === 'weight' && parseWeight(value) === null) {
       setError('Enter a weight above zero and up to 2,000 lb.');
       return;
@@ -225,7 +237,7 @@ export default function DataManager({
   const legacy = mode === 'dose' && id !== null && doses.some((d) => d.id === id && !d.medication);
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView key={mode} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>
           {mode === 'list'
             ? 'History & settings'
@@ -242,6 +254,7 @@ export default function DataManager({
             {error}
           </Text>
         )}
+        {mode === 'list' && !!notice && <Text accessibilityLiveRegion="polite" style={styles.label}>✓ {notice}</Text>}
         {mode === 'list' && (
           <>
             {<SheetAction busy={busy} label={'Edit medication plan'} onPress={plan} />}
@@ -323,10 +336,16 @@ export default function DataManager({
               'Medication',
               legacy ? [...MEDICATIONS, UNKNOWN] : MEDICATIONS,
               medication,
-              setMedication,
+              next => {
+                setMedication(next);
+                if (next !== medication) setBrand(next === UNKNOWN ? UNKNOWN : '');
+                setError('');
+              },
             )}
             {choices('Formulation', legacy ? [...FORMS, UNKNOWN] : FORMS, form, setForm)}
-            {choices('Brand or source', legacy ? [...BRANDS, UNKNOWN] : BRANDS, brand, setBrand)}
+            {choices('Brand or source', legacy ? [...brands, UNKNOWN] : brands, brand,
+              next => { setBrand(next); setError(''); })}
+            {needsBrand && <Text style={styles.error}>Choose the brand or source on your prescription for {medication}.</Text>}
             {mode === 'dose' &&
               supportsSite(form) &&
               choices(

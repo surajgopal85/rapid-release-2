@@ -13,7 +13,8 @@
         "com.apple.developer.healthkit": true
       },
       "infoPlist": {
-        "NSHealthShareUsageDescription": "Read your latest weight so you can review it before adding it to your journal."
+        "NSHealthShareUsageDescription": "Read your latest weight so you can review it before adding it to your journal.",
+        "NSHealthUpdateUsageDescription": "Ciraya only reads your latest weight for review in your journal. It does not need permission to write to Apple Health."
       }
     },
     "android": {
@@ -34,6 +35,24 @@
       "expo-notifications",
       "./plugins/withJournal"
     ],
-    "scheme": "glp1journal"
+    "scheme": "glp1journal",
+    "extra": {
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "JournalWidget",
+                  "bundleIdentifier": "com.surajgopal.glp1journal.widget"
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "be19645e-2343-445c-8879-b80f5295c84a"
+      }
+    },
+    "owner": "sgopal85"
   }
 }

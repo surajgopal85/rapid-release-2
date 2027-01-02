@@ -1,3 +1,4 @@
+import { brandsFor } from '../lib/records';
 import Nourish from './Nourish';
 import {loadFood} from '../store/nourish';
 import {fresh} from '../lib/nourish';
@@ -51,6 +52,7 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
   const [doses, setDoses] = useState<Dose[]>([]);
   const [weights, setWeights] = useState<WeightRow[]>([]);
   const [showWeightEntry, setShowWeightEntry] = useState(false);
+  const [initialWeight, setInitialWeight] = useState<WeightRow>();
   const [showData, setShowData] = useState(false);
   const [checkins, setCheckins] = useState<CheckIn[]>([]);
   const [checkin, setCheckin] = useState<{ entry?: CheckIn } | null>(null);
@@ -69,7 +71,7 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
   confirming.current = confirmDose;
   const [editPlan, setEditPlan] = useState(false);
   const [site, setSite] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState('');
   const [savingDose, setSavingDose] = useState(false);
   const [error, setError] = useState('');
   const [loadingFailed, setLoadingFailed] = useState(false);
@@ -127,7 +129,7 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
       return;
     }
     doseLock.current = true;
-    setSaved(false);
+    setSaved('');
     setSavingDose(true);
     setError('');
     try {
@@ -146,7 +148,7 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
       try {
         await refresh();
         setTab('Today');
-        setSaved(true);
+        setSaved('Dose recorded');
         void nativeJournal?.feedback().catch(() => {});
       } catch {
         setNeedsReload(true);
@@ -171,6 +173,16 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
   const isHistory = tab === 'Journal';
   const isProgress = tab === 'Progress';
   const isYou = tab === 'You';
+  const mismatch = !brandsFor(profile.medication).includes(profile.brand);
+  const editWeight = (row: WeightRow) => {
+    setSaved('');
+    setInitialWeight(row);
+    setShowData(true);
+  };
+  const correctPlan = () => {
+    setEditPlan(true);
+    setShowData(true);
+  };
   const locked = savingDose || confirmDose;
   const lastSite = doses.find(
     (d) =>
@@ -188,6 +200,7 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
           detail: 'Review a dose before logging',
           icon: symbols.dose,
           run: () => {
+            if (mismatch) return correctPlan();
             setTab('Log');
             if (!needsReload) {
               setSite(null);
@@ -227,7 +240,7 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
       ]}
       panel={tab}
       select={(p) => {
-        setSaved(false);
+        setSaved('');
         setTab(p);
       }}
       locked={locked || showData || showWeightEntry || !!checkin || !!organization}
@@ -242,11 +255,11 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
       {isToday && saved && !locked && (
         <Pressable
           accessibilityRole="button"
-          onPress={() => setSaved(false)}
+          onPress={() => setSaved('')}
           style={[journal.card, { backgroundColor: '#E3EFE5' }]}
         >
           <Text accessibilityLiveRegion="polite" style={journal.link}>
-            ✓ Dose recorded · Dismiss
+            ✓ {saved} · Dismiss
           </Text>
         </Pressable>
       )}
@@ -280,7 +293,14 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
           {profile.brand} · {profile.doseMg} mg · Record only a dose you already took.
         </Text>
       )}
-      {(isToday || isLog) && (
+      {(isToday || isLog) && mismatch && (
+        <Pressable accessibilityRole="button" style={journal.card} onPress={correctPlan}>
+          <Text style={journal.heading}>Check your medication plan</Text>
+          <Text style={journal.body}>{profile.brand} and {profile.medication} don’t match. Check your prescription before logging. Past entries stay unchanged.</Text>
+          <Text style={journal.link}>Edit plan →</Text>
+        </Pressable>
+      )}
+      {(isToday || isLog) && !mismatch && (
         <>
           {confirmDose ? (
             <View style={{ gap: 8 }}>
@@ -383,7 +403,7 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
           onPress={async () => {
             if (doseLock.current) return;
             doseLock.current = true;
-            setSaved(false);
+            setSaved('');
             setSavingDose(true);
             try {
               await refresh();
@@ -423,13 +443,18 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
                 .slice(0, 10)
                 .reverse()
                 .map((w) => w.weightLb)}
-              label="LATEST WEIGHT"
-              value={weights.length ? weights[0].weightLb + ' lb' : 'Log weight'}
-              open={() => (weights.length ? setTab('Progress') : setShowWeightEntry(true))}
+              label={weights.length ? 'LOG WEIGHT' : 'WEIGHT'}
+              value={weights.length ? 'Last · ' + weights[0].weightLb + ' lb' : 'Log weight'}
+              open={() => setShowWeightEntry(true)}
             />
           )}
           <Metric label="DOSE LOGS" value={String(doses.length)} open={() => setTab('Journal')} />
         </View>
+      )}
+      {isToday && !locked && !hidden.includes('weight') && weights.length > 0 && (
+        <Pressable accessibilityRole="button" onPress={() => editWeight(weights[0])}>
+          <Text style={journal.link}>Edit latest weigh-in · {new Date(weights[0].loggedAt).toLocaleDateString()} →</Text>
+        </Pressable>
       )}
       {isLog && !locked && (
         <>
@@ -499,9 +524,11 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
             <Text style={styles.buttonText}>Log weight</Text>
           </Pressable>
           {weights.slice(0, 5).map((w) => (
-            <View key={w.id} style={journal.card}>
+            <Pressable key={w.id} accessibilityRole="button" style={journal.card}
+              onPress={() => editWeight(w)}>
               <RecordSummary kind="Weight" value={w.weightLb + ' lb'} at={w.loggedAt} />
-            </View>
+              <Text style={journal.link}>Edit weigh-in →</Text>
+            </Pressable>
           ))}
         </>
       )}
@@ -720,8 +747,10 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
           profile={profile}
           doses={doses}
           weights={weights}
+          initialWeight={initialWeight}
           startInPlan={editPlan}
           onClose={() => {
+            setInitialWeight(undefined);
             setEditPlan(false);
             setShowData(false);
           }}
@@ -734,6 +763,8 @@ export default function Home({ onReset, onPreview }: { onReset: () => void; onPr
         onClose={() => setShowWeightEntry(false)}
         onSave={async (w) => {
           await logWeight(w);
+          setSaved('Weight recorded · ' + w + ' lb');
+          setTab('Today');
           setShowWeightEntry(false);
           try {
             await refresh();

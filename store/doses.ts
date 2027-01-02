@@ -1,6 +1,6 @@
 import { getDb } from './db';
 import { isPositiveFinite } from '../lib/validation';
-import { assertIdentity, assertRecordedTime, type MedicationIdentity } from '../lib/records';
+import { assertBrand, assertIdentity, assertRecordedTime, type MedicationIdentity } from '../lib/records';
 
 import { validSite } from '../lib/injectionSites';
 export type Dose = MedicationIdentity & { id: number; doseMg: number; takenAt: string; site: string | null };
@@ -14,6 +14,7 @@ export function validateDose(input: DoseInput) {
 }
 export async function logDose(input: DoseInput, expectedLatestId?: number | null) {
   validateDose(input);
+  assertBrand(input);
   if (!input.medication || !input.form || !input.brand) throw new Error('Medication identity required');
   const db = await getDb();
   // Quick logging must still be based on the history the user saw.
@@ -29,6 +30,7 @@ export async function logDose(input: DoseInput, expectedLatestId?: number | null
 }
 export async function updateDose(id: number, input: DoseInput) {
   validateDose(input);
+  assertBrand(input);
   const db = await getDb();
   const result = await db.runAsync(
     'UPDATE doses SET doseMg=?,takenAt=?,medication=?,form=?,brand=?,site=? WHERE id=?',
